@@ -1,0 +1,83 @@
+export type ElementType = 'sticky' | 'shape' | 'text';
+export type ShapeType = 'rectangle' | 'ellipse' | 'diamond' | 'arrow' | 'line';
+
+export interface Point {
+  x: number;
+  y: number;
+}
+
+export interface Size {
+  width: number;
+  height: number;
+}
+
+export interface Bounds extends Point, Size {}
+
+export interface Camera {
+  x: number;
+  y: number;
+  zoom: number;
+}
+
+export interface BaseElement {
+  id: string;
+  type: ElementType;
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+  color: string;
+  rotation?: number;
+  isLocked?: boolean;
+}
+
+export interface StickyElement extends BaseElement {
+  type: 'sticky';
+  text: string;
+}
+
+export interface ShapeElement extends BaseElement {
+  type: 'shape';
+  shapeType: ShapeType;
+  text?: string;
+  strokeColor?: string;
+  strokeWidth?: number;
+  fillOpacity?: number;
+}
+
+export interface TextElement extends BaseElement {
+  type: 'text';
+  text: string;
+  fontSize?: number;
+  fontWeight?: 'normal' | 'bold';
+  textAlign?: 'left' | 'center' | 'right';
+}
+
+export type BoardElement = StickyElement | ShapeElement | TextElement;
+
+export type ActionState =
+  | { type: 'idle' }
+  | { type: 'creating'; elementType: ElementType; shapeType?: ShapeType; color?: string }
+  | { type: 'panning' }
+  | { type: 'moving'; initialElements: BoardElement[]; startPos: Point }
+  | { type: 'resizing'; elementId: string; handle: string; initialBounds: Bounds; startPos: Point }
+  | { type: 'selecting'; startPos: Point; currentPos: Point };
+
+export interface BoardState {
+  elements: BoardElement[];
+  selectedIds: string[];
+  camera: Camera;
+  actionState: ActionState;
+}
+
+export const ELEMENT_COLORS = [
+  '#Fef08a', // Yellow
+  '#fecdd3', // Pink
+  '#bfdbfe', // Blue
+  '#bbf7d0', // Green
+  '#fed7aa', // Orange
+  '#e9d5ff', // Purple
+  '#ffffff', // White
+  '#f3f4f6', // Gray
+  '#1f2937', // Dark
+];
