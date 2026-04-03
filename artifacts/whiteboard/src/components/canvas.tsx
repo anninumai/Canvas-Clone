@@ -236,7 +236,12 @@ export function Canvas({
   };
 
   const handleTextChange = (id: string, text: string) => {
-    updateElement(id, { text } as any);
+    const el = elements.find(e => e.id === id);
+    if (el && el.type === 'image') {
+      updateElement(id, { caption: text } as any);
+    } else {
+      updateElement(id, { text } as any);
+    }
   };
 
   const renderElements = elements.map(el => {

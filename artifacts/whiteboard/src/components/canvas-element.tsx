@@ -32,12 +32,16 @@ export function CanvasElement({
   const [isEditing, setIsEditing] = useState(false);
   const [contextMenu, setContextMenu] = useState<ContextMenuState>({ visible: false, x: 0, y: 0 });
   const inputRef = useRef<HTMLTextAreaElement>(null);
+  const captionInputRef = useRef<HTMLInputElement>(null);
   const menuRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     if (isEditing && inputRef.current) {
       inputRef.current.focus();
       inputRef.current.setSelectionRange(inputRef.current.value.length, inputRef.current.value.length);
+    }
+    if (isEditing && captionInputRef.current) {
+      captionInputRef.current.focus();
     }
   }, [isEditing]);
 
@@ -66,9 +70,7 @@ export function CanvasElement({
 
   const handleDoubleClick = (e: React.MouseEvent) => {
     e.stopPropagation();
-    if (element.type !== 'image') {
-      setIsEditing(true);
-    }
+    setIsEditing(true);
     onDoubleClick(element.id);
   };
 
@@ -77,6 +79,10 @@ export function CanvasElement({
   };
 
   const handleChange = (e: React.ChangeEvent<HTMLTextAreaElement>) => {
+    onTextChange(element.id, e.target.value);
+  };
+
+  const handleCaptionChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     onTextChange(element.id, e.target.value);
   };
 
@@ -161,14 +167,48 @@ export function CanvasElement({
     }
 
     if (element.type === 'image') {
+      const hasCaption = element.caption !== undefined && element.caption !== '';
+      const captionHeight = 44;
+      const imgHeight = (hasCaption || isEditing) ? element.height - captionHeight : element.height;
+
       return (
-        <div className="w-full h-full rounded-lg overflow-hidden shadow-md">
-          <img
-            src={element.src}
-            alt={element.alt || 'Image'}
-            className="w-full h-full object-cover pointer-events-none"
-            draggable={false}
-          />
+        <div className="w-full h-full flex flex-col rounded-xl overflow-hidden shadow-md bg-card border border-border/40">
+          <div className="flex-1 min-h-0 overflow-hidden">
+            <img
+              src={element.src}
+              alt={element.alt || 'Image'}
+              className="w-full h-full object-cover pointer-events-none"
+              style={{ height: `${Math.max(30, imgHeight)}px` }}
+              draggable={false}
+            />
+          </div>
+          {(hasCaption || isEditing) && (
+            <div className="px-3 py-2 bg-card border-t border-border/30 flex items-center justify-center" style={{ height: `${captionHeight}px` }}>
+              {isEditing ? (
+                <input
+                  ref={captionInputRef}
+                  type="text"
+                  value={element.caption || ''}
+                  onChange={handleCaptionChange}
+                  onBlur={handleBlur}
+                  placeholder="Add a caption..."
+                  className="w-full text-center text-sm bg-transparent outline-none text-foreground placeholder:text-muted-foreground"
+                  onPointerDown={e => e.stopPropagation()}
+                  autoFocus
+                  data-testid="input-image-caption"
+                />
+              ) : (
+                <span className="text-sm text-foreground text-center truncate w-full">
+                  {element.caption}
+                </span>
+              )}
+            </div>
+          )}
+          {!hasCaption && !isEditing && (
+            <div className="absolute bottom-0 left-0 right-0 opacity-0 group-hover:opacity-100 transition-opacity px-3 py-2 bg-card/90 backdrop-blur-sm border-t border-border/30 flex items-center justify-center rounded-b-xl" style={{ height: `${captionHeight}px` }}>
+              <span className="text-xs text-muted-foreground">Double click to add caption</span>
+            </div>
+          )}
         </div>
       );
     }

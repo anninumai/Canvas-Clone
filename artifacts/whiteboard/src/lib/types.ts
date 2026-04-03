@@ -58,6 +58,7 @@ export interface ImageElement extends BaseElement {
   src: string;
   alt?: string;
   aspectRatio?: number;
+  caption?: string;
 }
 
 export type BoardElement = StickyElement | ShapeElement | TextElement | ImageElement;
