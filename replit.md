@@ -61,6 +61,16 @@ Frontend-only whiteboard app (Miro/FigJam inspired) built with React + Vite + wo
 - Period validation ensures end >= start; day clamped to valid range for month
 - Stored in `whiteboard-timeline` localStorage key
 
+### Frame-Period Linking
+- Frames can be linked to timeline dream periods via `periodId` field on `FrameElement`
+- When a frame is selected, a calendar icon button appears in the header
+- Clicking it opens a dropdown showing all available dream periods
+- Selecting a period sets the frame's title to the period's title and shows it in cyan with a calendar icon
+- Border of linked frames gets a cyan tint
+- Unlinking via red "Unlink" option in the dropdown reverts to normal frame
+- Frame titles auto-sync when a linked period's title is changed (via useEffect in board.tsx)
+- If a linked period is deleted, the frame's `periodId` is automatically cleared
+
 ### Timeline Tags
 - Tags from goal page memos (#tag syntax) appear as suggestions in the tag bar
 - Tag suggestion bar (top-left, next to "Infinite Board") shows # add button + tag pills

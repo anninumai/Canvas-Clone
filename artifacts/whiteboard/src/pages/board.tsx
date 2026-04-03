@@ -110,6 +110,23 @@ export default function Board() {
     setShowTagInput(false);
   }, [tagInputValue, camera, addTimelineTag, timelineTags.length]);
 
+  useEffect(() => {
+    const frames = elements.filter(el => el.type === 'frame' && (el as any).periodId);
+    let changed = false;
+    frames.forEach(frame => {
+      const f = frame as any;
+      const period = timelineConfig.periods.find(p => p.id === f.periodId);
+      if (period && f.title !== period.title) {
+        updateElement(frame.id, { title: period.title } as any);
+        changed = true;
+      }
+      if (!period && f.periodId) {
+        updateElement(frame.id, { periodId: undefined } as any);
+        changed = true;
+      }
+    });
+  }, [timelineConfig.periods, elements, updateElement]);
+
   const handleNavigateToPeriod = useCallback((period: DreamPeriod) => {
     const startMi = dateToMonthIndex(period.startYear, period.startMonth);
     const endMi = dateToMonthIndex(period.endYear, period.endMonth, period.endDay);
@@ -295,6 +312,7 @@ export default function Board() {
         onUpdateGroup={updateImageGroup}
         timelineVisible={timelineConfig.visible}
         activePeriod={activePeriod}
+        periods={timelineConfig.periods}
         timelineTags={timelineTags}
         onUpdateTimelineTag={updateTimelineTag}
         onDeleteTimelineTag={deleteTimelineTag}

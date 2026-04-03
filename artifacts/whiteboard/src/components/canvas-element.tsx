@@ -1,7 +1,7 @@
 import { useState, useRef, useEffect } from 'react';
-import { BoardElement, Camera, TITLE_BOX_COLORS } from '@/lib/types';
+import { BoardElement, Camera, DreamPeriod, TITLE_BOX_COLORS } from '@/lib/types';
 import {
-  ArrowUpToLine, ArrowDownToLine, ArrowUp, ArrowDown, Trash2, Copy, Group, Ungroup
+  ArrowUpToLine, ArrowDownToLine, ArrowUp, ArrowDown, Trash2, Copy, Group, Ungroup, Calendar, X
 } from 'lucide-react';
 
 interface CanvasElementProps {
@@ -21,6 +21,8 @@ interface CanvasElementProps {
   onGroup?: () => void;
   onUngroup?: (groupId: string) => void;
   multipleSelected?: boolean;
+  periods?: DreamPeriod[];
+  onLinkPeriod?: (elementId: string, periodId: string | null) => void;
 }
 
 interface ContextMenuState {
@@ -33,13 +35,15 @@ export function CanvasElement({
   element, isSelected, camera, onPointerDown, onDoubleClick, onTextChange,
   onCaptionColorChange,
   onBringToFront, onSendToBack, onBringForward, onSendBackward, onDelete, onDuplicate,
-  onGroup, onUngroup, multipleSelected
+  onGroup, onUngroup, multipleSelected, periods = [], onLinkPeriod
 }: CanvasElementProps) {
   const [isEditing, setIsEditing] = useState(false);
   const [contextMenu, setContextMenu] = useState<ContextMenuState>({ visible: false, x: 0, y: 0 });
+  const [showPeriodPicker, setShowPeriodPicker] = useState(false);
   const inputRef = useRef<HTMLTextAreaElement>(null);
   const captionInputRef = useRef<HTMLInputElement>(null);
   const menuRef = useRef<HTMLDivElement>(null);
+  const periodPickerRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     if (isEditing && inputRef.current) {
@@ -61,6 +65,17 @@ export function CanvasElement({
     window.addEventListener('pointerdown', handleClick);
     return () => window.removeEventListener('pointerdown', handleClick);
   }, [contextMenu.visible]);
+
+  useEffect(() => {
+    if (!showPeriodPicker) return;
+    const handleClick = (e: MouseEvent) => {
+      if (periodPickerRef.current && !periodPickerRef.current.contains(e.target as Node)) {
+        setShowPeriodPicker(false);
+      }
+    };
+    window.addEventListener('pointerdown', handleClick);
+    return () => window.removeEventListener('pointerdown', handleClick);
+  }, [showPeriodPicker]);
 
   const handleContextMenu = (e: React.MouseEvent) => {
     e.preventDefault();
@@ -173,10 +188,13 @@ export function CanvasElement({
     }
 
     if (element.type === 'frame') {
+      const linkedPeriod = element.periodId ? periods.find(p => p.id === element.periodId) : null;
+      const displayTitle = linkedPeriod ? linkedPeriod.title : (element.title || 'Frame');
+
       return (
-        <div className="w-full h-full flex flex-col">
-          <div className="flex items-center h-8 px-3 shrink-0">
-            {isEditing ? (
+        <div className="w-full h-full flex flex-col relative">
+          <div className="flex items-center h-8 px-3 shrink-0 gap-1">
+            {isEditing && !element.periodId ? (
               <input
                 ref={captionInputRef}
                 type="text"
@@ -188,15 +206,75 @@ export function CanvasElement({
                 autoFocus
               />
             ) : (
-              <span className="text-sm font-semibold text-foreground truncate">
-                {element.title || 'Frame'}
-              </span>
+              <>
+                <span className={`text-sm font-semibold truncate ${linkedPeriod ? 'text-cyan-700' : 'text-foreground'}`}>
+                  {displayTitle}
+                </span>
+                {linkedPeriod && (
+                  <Calendar className="w-3 h-3 text-cyan-500 shrink-0" />
+                )}
+              </>
+            )}
+            {isSelected && (
+              <button
+                className="ml-auto shrink-0 w-5 h-5 rounded flex items-center justify-center hover:bg-black/10 transition-colors"
+                onPointerDown={e => e.stopPropagation()}
+                onClick={e => { e.stopPropagation(); setShowPeriodPicker(!showPeriodPicker); }}
+                title="Link to period"
+              >
+                <Calendar className="w-3.5 h-3.5 text-gray-500" />
+              </button>
             )}
           </div>
           <div
             className="flex-1 rounded-xl border-2 border-border/50 bg-muted/30"
-            style={{ backgroundColor: element.color === 'transparent' ? undefined : `${element.color}15` }}
+            style={{
+              backgroundColor: element.color === 'transparent' ? undefined : `${element.color}15`,
+              borderColor: linkedPeriod ? 'rgb(6 182 212 / 0.3)' : undefined,
+            }}
           />
+          {showPeriodPicker && (
+            <div
+              ref={periodPickerRef}
+              className="absolute top-8 left-0 z-[1000] bg-white rounded-xl shadow-2xl border border-gray-200 py-2 min-w-[180px]"
+              style={{ transform: `scale(${1 / camera.zoom})`, transformOrigin: 'top left' }}
+              onPointerDown={e => e.stopPropagation()}
+            >
+              <div className="px-3 py-1 text-xs text-gray-400 font-medium uppercase tracking-wide">Link to Period</div>
+              {periods.length === 0 && (
+                <div className="px-3 py-2 text-sm text-gray-400">No periods yet</div>
+              )}
+              {periods.map(p => (
+                <button
+                  key={p.id}
+                  className={`w-full text-left px-3 py-1.5 text-sm hover:bg-cyan-50 transition-colors flex items-center gap-2 ${element.periodId === p.id ? 'bg-cyan-50 text-cyan-700 font-medium' : 'text-gray-700'}`}
+                  onClick={() => {
+                    onLinkPeriod?.(element.id, p.id);
+                    setShowPeriodPicker(false);
+                  }}
+                >
+                  <Calendar className="w-3 h-3 shrink-0" />
+                  {p.title}
+                  {element.periodId === p.id && <span className="ml-auto text-cyan-500">✓</span>}
+                </button>
+              ))}
+              {element.periodId && (
+                <>
+                  <div className="border-t border-gray-100 my-1" />
+                  <button
+                    className="w-full text-left px-3 py-1.5 text-sm text-red-500 hover:bg-red-50 transition-colors flex items-center gap-2"
+                    onClick={() => {
+                      onLinkPeriod?.(element.id, null);
+                      setShowPeriodPicker(false);
+                    }}
+                  >
+                    <X className="w-3 h-3" />
+                    Unlink
+                  </button>
+                </>
+              )}
+            </div>
+          )}
         </div>
       );
     }

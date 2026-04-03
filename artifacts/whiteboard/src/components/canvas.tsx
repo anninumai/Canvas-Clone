@@ -27,6 +27,7 @@ interface CanvasProps {
   onUpdateGroup: (groupId: string, updates: Partial<ImageGroup>) => void;
   timelineVisible?: boolean;
   activePeriod?: DreamPeriod | null;
+  periods?: DreamPeriod[];
   timelineTags?: TimelineTag[];
   onUpdateTimelineTag?: (id: string, updates: Partial<TimelineTag>) => void;
   onDeleteTimelineTag?: (id: string) => void;
@@ -38,7 +39,7 @@ export function Canvas({
   setCamera, setActionState, addElement, updateElement, setSelectedIds,
   onBringToFront, onSendToBack, onBringForward, onSendBackward, onDelete, onDuplicate,
   onGroup, onUngroup, onUpdateGroup,
-  timelineVisible = false, activePeriod = null,
+  timelineVisible = false, activePeriod = null, periods = [],
   timelineTags = [], onUpdateTimelineTag, onDeleteTimelineTag, onDropTag
 }: CanvasProps) {
   const containerRef = useRef<HTMLDivElement>(null);
@@ -398,6 +399,19 @@ export function Canvas({
     updateElement(id, { captionColor: color } as any);
   };
 
+  const handleLinkPeriod = (id: string, periodId: string | null) => {
+    const el = elements.find(e => e.id === id);
+    if (!el || el.type !== 'frame') return;
+    if (periodId) {
+      const period = periods.find(p => p.id === periodId);
+      if (period) {
+        updateElement(id, { periodId, title: period.title } as any);
+      }
+    } else {
+      updateElement(id, { periodId: undefined } as any);
+    }
+  };
+
   const renderElements = useMemo(() => {
     const resolved = elements.map(el => {
       if (draftElements[el.id]) {
@@ -475,6 +489,8 @@ export function Canvas({
             onGroup={onGroup}
             onUngroup={onUngroup}
             multipleSelected={multipleSelected}
+            periods={periods}
+            onLinkPeriod={handleLinkPeriod}
           />
         ))}
 

@@ -67,6 +67,7 @@ export interface ImageElement extends BaseElement {
 export interface FrameElement extends BaseElement {
   type: 'frame';
   title: string;
+  periodId?: string;
 }
 
 export type BoardElement = StickyElement | ShapeElement | TextElement | ImageElement | FrameElement;
