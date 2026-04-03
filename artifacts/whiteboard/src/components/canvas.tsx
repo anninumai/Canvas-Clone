@@ -1,5 +1,5 @@
-import React, { useRef, useState } from 'react';
-import { BoardElement, Camera, ActionState, Point, Bounds } from '@/lib/types';
+import { useRef, useState } from 'react';
+import { BoardElement, Camera, ActionState, Point } from '@/lib/types';
 import { CanvasElement } from './canvas-element';
 
 interface CanvasProps {
@@ -19,8 +19,6 @@ export function Canvas({
   setCamera, setActionState, addElement, updateElement, setSelectedIds
 }: CanvasProps) {
   const containerRef = useRef<HTMLDivElement>(null);
-  
-  // Track ongoing changes for smooth dragging without constant history updates
   const [draftElements, setDraftElements] = useState<Record<string, Partial<BoardElement>>>({});
 
   const screenToCanvas = (x: number, y: number) => {
@@ -173,19 +171,41 @@ export function Canvas({
       const dx = pos.x - startPos.x;
       const dy = pos.y - startPos.y;
       
-      let newBounds = { ...initialBounds };
+      const newBounds = { ...initialBounds };
+      const minSize = 30;
 
-      if (handle.includes('e')) newBounds.width = Math.max(50, initialBounds.width + dx);
-      if (handle.includes('s')) newBounds.height = Math.max(50, initialBounds.height + dy);
-      if (handle.includes('w')) {
-        const d = Math.min(dx, initialBounds.width - 50);
-        newBounds.x = initialBounds.x + d;
-        newBounds.width = initialBounds.width - d;
-      }
-      if (handle.includes('n')) {
-        const d = Math.min(dy, initialBounds.height - 50);
-        newBounds.y = initialBounds.y + d;
-        newBounds.height = initialBounds.height - d;
+      if (handle === 'tl') {
+        const dxClamped = Math.min(dx, initialBounds.width - minSize);
+        const dyClamped = Math.min(dy, initialBounds.height - minSize);
+        newBounds.x = initialBounds.x + dxClamped;
+        newBounds.y = initialBounds.y + dyClamped;
+        newBounds.width = initialBounds.width - dxClamped;
+        newBounds.height = initialBounds.height - dyClamped;
+      } else if (handle === 'tr') {
+        const dyClamped = Math.min(dy, initialBounds.height - minSize);
+        newBounds.y = initialBounds.y + dyClamped;
+        newBounds.width = Math.max(minSize, initialBounds.width + dx);
+        newBounds.height = initialBounds.height - dyClamped;
+      } else if (handle === 'bl') {
+        const dxClamped = Math.min(dx, initialBounds.width - minSize);
+        newBounds.x = initialBounds.x + dxClamped;
+        newBounds.width = initialBounds.width - dxClamped;
+        newBounds.height = Math.max(minSize, initialBounds.height + dy);
+      } else if (handle === 'br') {
+        newBounds.width = Math.max(minSize, initialBounds.width + dx);
+        newBounds.height = Math.max(minSize, initialBounds.height + dy);
+      } else if (handle === 'tm') {
+        const dyClamped = Math.min(dy, initialBounds.height - minSize);
+        newBounds.y = initialBounds.y + dyClamped;
+        newBounds.height = initialBounds.height - dyClamped;
+      } else if (handle === 'bm') {
+        newBounds.height = Math.max(minSize, initialBounds.height + dy);
+      } else if (handle === 'ml') {
+        const dxClamped = Math.min(dx, initialBounds.width - minSize);
+        newBounds.x = initialBounds.x + dxClamped;
+        newBounds.width = initialBounds.width - dxClamped;
+      } else if (handle === 'mr') {
+        newBounds.width = Math.max(minSize, initialBounds.width + dx);
       }
 
       setDraftElements({
@@ -196,7 +216,6 @@ export function Canvas({
 
   const handlePointerUp = () => {
     if (actionState.type === 'moving' || actionState.type === 'resizing') {
-      // Commit drafts to actual state
       Object.entries(draftElements).forEach(([id, updates]) => {
         updateElement(id, updates);
       });
@@ -206,15 +225,13 @@ export function Canvas({
     setActionState({ type: 'idle' });
   };
 
-  const handleDoubleClick = (id: string) => {
-    // Add double click logic if needed
+  const handleDoubleClick = (_id: string) => {
   };
 
   const handleTextChange = (id: string, text: string) => {
-    updateElement(id, { text } as any); // Type cast since not all elements have text
+    updateElement(id, { text } as any);
   };
 
-  // Merge actual elements with drafts for rendering
   const renderElements = elements.map(el => {
     if (draftElements[el.id]) {
       return { ...el, ...draftElements[el.id] };

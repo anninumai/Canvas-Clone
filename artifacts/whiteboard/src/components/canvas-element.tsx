@@ -1,5 +1,5 @@
-import React, { useState, useRef, useEffect } from 'react';
-import { BoardElement, ActionState, Camera } from '@/lib/types';
+import { useState, useRef, useEffect } from 'react';
+import { BoardElement, Camera } from '@/lib/types';
 
 interface CanvasElementProps {
   element: BoardElement;
@@ -19,14 +19,15 @@ export function CanvasElement({
   useEffect(() => {
     if (isEditing && inputRef.current) {
       inputRef.current.focus();
-      // Move cursor to end
       inputRef.current.setSelectionRange(inputRef.current.value.length, inputRef.current.value.length);
     }
   }, [isEditing]);
 
   const handleDoubleClick = (e: React.MouseEvent) => {
     e.stopPropagation();
-    setIsEditing(true);
+    if (element.type !== 'image') {
+      setIsEditing(true);
+    }
     onDoubleClick(element.id);
   };
 
@@ -63,7 +64,6 @@ export function CanvasElement({
               {element.text || 'Double click to edit'}
             </div>
           )}
-          {/* Fold effect */}
           <div className="absolute bottom-0 right-0 w-4 h-4 bg-black/5 rounded-tl-sm pointer-events-none" />
         </div>
       );
@@ -118,7 +118,31 @@ export function CanvasElement({
         </div>
       );
     }
+
+    if (element.type === 'image') {
+      return (
+        <div className="w-full h-full rounded-lg overflow-hidden shadow-md">
+          <img
+            src={element.src}
+            alt={element.alt || 'Image'}
+            className="w-full h-full object-cover pointer-events-none"
+            draggable={false}
+          />
+        </div>
+      );
+    }
   };
+
+  const resizeHandles = [
+    { key: 'tl', className: '-top-1.5 -left-1.5 cursor-nwse-resize' },
+    { key: 'tr', className: '-top-1.5 -right-1.5 cursor-nesw-resize' },
+    { key: 'bl', className: '-bottom-1.5 -left-1.5 cursor-nesw-resize' },
+    { key: 'br', className: '-bottom-1.5 -right-1.5 cursor-nwse-resize' },
+    { key: 'tm', className: '-top-1.5 left-1/2 -translate-x-1/2 cursor-ns-resize' },
+    { key: 'bm', className: '-bottom-1.5 left-1/2 -translate-x-1/2 cursor-ns-resize' },
+    { key: 'ml', className: 'top-1/2 -left-1.5 -translate-y-1/2 cursor-ew-resize' },
+    { key: 'mr', className: 'top-1/2 -right-1.5 -translate-y-1/2 cursor-ew-resize' },
+  ];
 
   return (
     <div
@@ -131,21 +155,23 @@ export function CanvasElement({
       }}
       onPointerDown={(e) => onPointerDown(e, element.id)}
       onDoubleClick={handleDoubleClick}
+      data-testid={`element-${element.type}-${element.id}`}
     >
       {renderContent()}
 
-      {/* Selection outline */}
       {isSelected && (
         <div className="absolute -inset-1 border-2 border-primary rounded pointer-events-none" />
       )}
       
-      {/* Resize handles */}
       {isSelected && (
         <>
-          <div className="absolute -top-1.5 -left-1.5 w-3 h-3 bg-white border-2 border-primary rounded-full cursor-nwse-resize" data-handle="tl" />
-          <div className="absolute -top-1.5 -right-1.5 w-3 h-3 bg-white border-2 border-primary rounded-full cursor-nesw-resize" data-handle="tr" />
-          <div className="absolute -bottom-1.5 -left-1.5 w-3 h-3 bg-white border-2 border-primary rounded-full cursor-nesw-resize" data-handle="bl" />
-          <div className="absolute -bottom-1.5 -right-1.5 w-3 h-3 bg-white border-2 border-primary rounded-full cursor-nwse-resize" data-handle="br" />
+          {resizeHandles.map(h => (
+            <div
+              key={h.key}
+              className={`absolute w-3 h-3 bg-white border-2 border-primary rounded-full ${h.className}`}
+              data-handle={h.key}
+            />
+          ))}
         </>
       )}
     </div>

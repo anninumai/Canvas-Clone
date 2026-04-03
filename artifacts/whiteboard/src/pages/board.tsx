@@ -1,10 +1,11 @@
-import React, { useEffect } from 'react';
+import { useEffect, useCallback } from 'react';
 import { useBoard } from '@/hooks/use-board';
 import { Toolbar } from '@/components/toolbar';
 import { ZoomControls } from '@/components/zoom-controls';
 import { Canvas } from '@/components/canvas';
 import { ColorPicker } from '@/components/color-picker';
 import { Minimap } from '@/components/minimap';
+import { ImageElement } from '@/lib/types';
 
 export default function Board() {
   const {
@@ -25,9 +26,53 @@ export default function Board() {
     deleteSelected
   } = useBoard();
 
+  const handleImageUpload = useCallback((file: File) => {
+    const reader = new FileReader();
+    reader.onload = (ev) => {
+      const dataUrl = ev.target?.result as string;
+      const img = new Image();
+      img.onload = () => {
+        const maxDim = 400;
+        let w = img.naturalWidth;
+        let h = img.naturalHeight;
+        const aspectRatio = w / h;
+        if (w > maxDim || h > maxDim) {
+          if (w > h) {
+            w = maxDim;
+            h = maxDim / aspectRatio;
+          } else {
+            h = maxDim;
+            w = maxDim * aspectRatio;
+          }
+        }
+
+        const cx = (window.innerWidth / 2 - camera.x) / camera.zoom;
+        const cy = (window.innerHeight / 2 - camera.y) / camera.zoom;
+
+        const newEl: ImageElement = {
+          id: Math.random().toString(36).substring(7),
+          type: 'image',
+          x: cx - w / 2,
+          y: cy - h / 2,
+          width: w,
+          height: h,
+          color: 'transparent',
+          src: dataUrl,
+          alt: file.name,
+          aspectRatio,
+        };
+        addElement(newEl);
+      };
+      img.src = dataUrl;
+    };
+    reader.readAsDataURL(file);
+  }, [addElement, camera]);
+
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
-      if ((e.key === 'Delete' || e.key === 'Backspace') && !['INPUT', 'TEXTAREA'].includes((e.target as HTMLElement).tagName)) {
+      if (['INPUT', 'TEXTAREA'].includes((e.target as HTMLElement).tagName)) return;
+
+      if ((e.key === 'Delete' || e.key === 'Backspace')) {
         deleteSelected();
       }
       if ((e.ctrlKey || e.metaKey) && e.key === 'z') {
@@ -45,9 +90,51 @@ export default function Board() {
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [deleteSelected, undo, redo, setActionState]);
 
+  useEffect(() => {
+    const handlePaste = (e: ClipboardEvent) => {
+      if (['INPUT', 'TEXTAREA'].includes((document.activeElement as HTMLElement)?.tagName)) return;
+      const items = e.clipboardData?.items;
+      if (!items) return;
+      for (let i = 0; i < items.length; i++) {
+        if (items[i].type.startsWith('image/')) {
+          const file = items[i].getAsFile();
+          if (file) {
+            e.preventDefault();
+            handleImageUpload(file);
+          }
+          break;
+        }
+      }
+    };
+    window.addEventListener('paste', handlePaste);
+    return () => window.removeEventListener('paste', handlePaste);
+  }, [handleImageUpload]);
+
+  useEffect(() => {
+    const handleDrop = (e: DragEvent) => {
+      e.preventDefault();
+      const files = e.dataTransfer?.files;
+      if (!files) return;
+      for (let i = 0; i < files.length; i++) {
+        if (files[i].type.startsWith('image/')) {
+          handleImageUpload(files[i]);
+          break;
+        }
+      }
+    };
+    const handleDragOver = (e: DragEvent) => {
+      e.preventDefault();
+    };
+    window.addEventListener('drop', handleDrop);
+    window.addEventListener('dragover', handleDragOver);
+    return () => {
+      window.removeEventListener('drop', handleDrop);
+      window.removeEventListener('dragover', handleDragOver);
+    };
+  }, [handleImageUpload]);
+
   return (
     <div className="w-full h-[100dvh] overflow-hidden bg-background relative select-none flex font-sans">
-      {/* Main Canvas Area */}
       <Canvas 
         elements={elements}
         selectedIds={selectedIds}
@@ -60,9 +147,7 @@ export default function Board() {
         setSelectedIds={setSelectedIds}
       />
 
-      {/* Floating UI Elements */}
       <div className="absolute inset-0 pointer-events-none z-10 flex flex-col justify-between p-4">
-        {/* Top Header / Tools */}
         <div className="flex justify-between items-start pointer-events-none">
           <div className="flex flex-col gap-4 items-start">
             <div className="bg-card/95 backdrop-blur-md rounded-xl shadow-sm border border-border/50 p-2 flex items-center gap-2 pointer-events-auto">
@@ -85,7 +170,6 @@ export default function Board() {
           </div>
         </div>
 
-        {/* Bottom Toolbar */}
         <div className="flex justify-center pointer-events-none pb-4">
           <Toolbar 
             actionState={actionState}
@@ -94,6 +178,7 @@ export default function Board() {
             redo={redo}
             canUndo={canUndo}
             canRedo={canRedo}
+            onImageUpload={handleImageUpload}
           />
         </div>
       </div>

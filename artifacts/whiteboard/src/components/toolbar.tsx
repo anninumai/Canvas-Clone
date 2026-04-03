@@ -1,9 +1,9 @@
-import React from 'react';
+import { useRef } from 'react';
 import { ElementType, ShapeType, ELEMENT_COLORS } from '@/lib/types';
 import { 
   Square, Circle, Triangle, Type, 
   StickyNote, MousePointer2, Minus, Undo, Redo,
-  Palette, Trash2
+  ImagePlus
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
@@ -16,12 +16,14 @@ interface ToolbarProps {
   redo: () => void;
   canUndo: boolean;
   canRedo: boolean;
+  onImageUpload?: (file: File) => void;
 }
 
-export function Toolbar({ actionState, setActionState, undo, redo, canUndo, canRedo }: ToolbarProps) {
+export function Toolbar({ actionState, setActionState, undo, redo, canUndo, canRedo, onImageUpload }: ToolbarProps) {
   const isCreating = actionState.type === 'creating';
   const currentType = isCreating ? actionState.elementType : null;
   const currentShape = isCreating ? actionState.shapeType : null;
+  const fileInputRef = useRef<HTMLInputElement>(null);
 
   const setCreating = (elementType: ElementType, shapeType?: ShapeType) => {
     setActionState({
@@ -34,7 +36,21 @@ export function Toolbar({ actionState, setActionState, undo, redo, canUndo, canR
 
   const setIdle = () => setActionState({ type: 'idle' });
 
-  const ToolButton = ({ icon: Icon, active, onClick, tooltip }: any) => (
+  const handleImageClick = () => {
+    fileInputRef.current?.click();
+  };
+
+  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (file && onImageUpload) {
+      onImageUpload(file);
+    }
+    if (fileInputRef.current) {
+      fileInputRef.current.value = '';
+    }
+  };
+
+  const ToolButton = ({ icon: Icon, active, onClick, tooltip, disabled }: any) => (
     <Tooltip>
       <TooltipTrigger asChild>
         <Button
@@ -42,6 +58,7 @@ export function Toolbar({ actionState, setActionState, undo, redo, canUndo, canR
           size="icon"
           className={`h-10 w-10 rounded-xl ${active ? 'shadow-sm' : ''}`}
           onClick={onClick}
+          disabled={disabled}
         >
           <Icon className="h-5 w-5" />
         </Button>
@@ -102,6 +119,22 @@ export function Toolbar({ actionState, setActionState, undo, redo, canUndo, canR
           </Button>
         </PopoverContent>
       </Popover>
+
+      <ToolButton
+        icon={ImagePlus}
+        active={false}
+        onClick={handleImageClick}
+        tooltip="Insert Image (I)"
+      />
+
+      <input
+        ref={fileInputRef}
+        type="file"
+        accept="image/*"
+        className="hidden"
+        onChange={handleFileChange}
+        data-testid="input-image-upload"
+      />
 
       <div className="w-px h-6 bg-border/50 mx-1" />
 

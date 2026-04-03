@@ -1,4 +1,4 @@
-export type ElementType = 'sticky' | 'shape' | 'text';
+export type ElementType = 'sticky' | 'shape' | 'text' | 'image';
 export type ShapeType = 'rectangle' | 'ellipse' | 'diamond' | 'arrow' | 'line';
 
 export interface Point {
@@ -53,7 +53,14 @@ export interface TextElement extends BaseElement {
   textAlign?: 'left' | 'center' | 'right';
 }
 
-export type BoardElement = StickyElement | ShapeElement | TextElement;
+export interface ImageElement extends BaseElement {
+  type: 'image';
+  src: string;
+  alt?: string;
+  aspectRatio?: number;
+}
+
+export type BoardElement = StickyElement | ShapeElement | TextElement | ImageElement;
 
 export type ActionState =
   | { type: 'idle' }
