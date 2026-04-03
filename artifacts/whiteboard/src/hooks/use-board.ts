@@ -46,28 +46,44 @@ export function useBoard({ initialCamera = { x: 0, y: 0, zoom: 1 } }: UseBoardPr
     setHistory((prev) => {
       const newHistory = prev.slice(0, historyIndex + 1);
       newHistory.push(newElements);
-      if (newHistory.length > 50) newHistory.shift();
+      if (newHistory.length > 20) newHistory.shift();
       return newHistory;
     });
-    setHistoryIndex((prev) => Math.min(prev + 1, 49));
+    setHistoryIndex((prev) => Math.min(prev + 1, 19));
   }, [historyIndex]);
+
+  const safeSave = useCallback((key: string, data: unknown) => {
+    try {
+      localStorage.setItem(key, JSON.stringify(data));
+    } catch (e) {
+      if (e instanceof DOMException && e.name === 'QuotaExceededError') {
+        console.warn('localStorage quota exceeded, clearing old data...');
+        try {
+          localStorage.removeItem(key);
+          localStorage.setItem(key, JSON.stringify(data));
+        } catch {
+          console.error('localStorage save failed even after cleanup');
+        }
+      }
+    }
+  }, []);
 
   const setElements = useCallback((updater: BoardElement[] | ((prev: BoardElement[]) => BoardElement[])) => {
     setElementsState((prev) => {
       const next = typeof updater === 'function' ? updater(prev) : updater;
       saveHistory(next);
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
+      safeSave(STORAGE_KEY, next);
       return next;
     });
-  }, [saveHistory]);
+  }, [saveHistory, safeSave]);
 
   const setImageGroups = useCallback((updater: ImageGroup[] | ((prev: ImageGroup[]) => ImageGroup[])) => {
     setImageGroupsState((prev) => {
       const next = typeof updater === 'function' ? updater(prev) : updater;
-      localStorage.setItem(GROUPS_STORAGE_KEY, JSON.stringify(next));
+      safeSave(GROUPS_STORAGE_KEY, next);
       return next;
     });
-  }, []);
+  }, [safeSave]);
 
   const addElement = useCallback((element: BoardElement) => {
     setElements((prev) => [...prev, element]);
@@ -179,18 +195,18 @@ export function useBoard({ initialCamera = { x: 0, y: 0, zoom: 1 } }: UseBoardPr
       const prevIndex = historyIndex - 1;
       setHistoryIndex(prevIndex);
       setElementsState(history[prevIndex]);
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(history[prevIndex]));
+      safeSave(STORAGE_KEY, history[prevIndex]);
     }
-  }, [history, historyIndex]);
+  }, [history, historyIndex, safeSave]);
 
   const redo = useCallback(() => {
     if (historyIndex < history.length - 1) {
       const nextIndex = historyIndex + 1;
       setHistoryIndex(nextIndex);
       setElementsState(history[nextIndex]);
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(history[nextIndex]));
+      safeSave(STORAGE_KEY, history[nextIndex]);
     }
-  }, [history, historyIndex]);
+  }, [history, historyIndex, safeSave]);
 
   return {
     elements,
