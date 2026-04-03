@@ -3,7 +3,7 @@ import { ElementType, ShapeType, ELEMENT_COLORS } from '@/lib/types';
 import { 
   Square, Circle, Triangle, Type, 
   StickyNote, MousePointer2, Minus, Undo, Redo,
-  ImagePlus
+  ImagePlus, Frame
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
@@ -119,6 +119,13 @@ export function Toolbar({ actionState, setActionState, undo, redo, canUndo, canR
           </Button>
         </PopoverContent>
       </Popover>
+
+      <ToolButton
+        icon={Frame}
+        active={currentType === 'frame'}
+        onClick={() => setCreating('frame')}
+        tooltip="Frame (F)"
+      />
 
       <ToolButton
         icon={ImagePlus}

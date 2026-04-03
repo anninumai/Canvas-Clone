@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useRef, useState, useMemo } from 'react';
 import { BoardElement, Camera, ActionState, Point } from '@/lib/types';
 import { CanvasElement } from './canvas-element';
 
@@ -70,8 +70,8 @@ export function Canvas({
         id: newId,
         x: pos.x,
         y: pos.y,
-        width: actionState.elementType === 'sticky' ? 200 : actionState.elementType === 'text' ? 200 : 150,
-        height: actionState.elementType === 'sticky' ? 200 : actionState.elementType === 'text' ? 50 : 150,
+        width: actionState.elementType === 'sticky' ? 200 : actionState.elementType === 'text' ? 200 : actionState.elementType === 'frame' ? 500 : 150,
+        height: actionState.elementType === 'sticky' ? 200 : actionState.elementType === 'text' ? 50 : actionState.elementType === 'frame' ? 400 : 150,
         color: actionState.color || '#Fef08a'
       };
 
@@ -81,6 +81,8 @@ export function Canvas({
         addElement({ ...baseEl, type: 'text', text: 'Double click to edit', color: '#000000' });
       } else if (actionState.elementType === 'shape') {
         addElement({ ...baseEl, type: 'shape', shapeType: actionState.shapeType || 'rectangle' });
+      } else if (actionState.elementType === 'frame') {
+        addElement({ ...baseEl, type: 'frame', title: 'Frame', color: '#f3f4f6' });
       }
       return;
     }
@@ -115,11 +117,16 @@ export function Canvas({
         });
       }
     } else {
-      const initialElements = elements.filter(el => selectedIds.includes(el.id) || el.id === id);
+      const movingIds = new Set(selectedIds.includes(id) ? selectedIds : [id]);
+      const movingElements = elements.filter(el => movingIds.has(el.id));
+      const childElements = movingElements.some(el => el.type === 'frame')
+        ? elements.filter(el => el.parentId && movingIds.has(el.parentId))
+        : [];
+      const allMoving = [...movingElements, ...childElements.filter(c => !movingIds.has(c.id))];
       setActionState({
         type: 'moving',
         startPos: pos,
-        initialElements
+        initialElements: allMoving
       });
     }
   };
@@ -223,7 +230,61 @@ export function Canvas({
 
   const handlePointerUp = () => {
     if (actionState.type === 'moving' || actionState.type === 'resizing') {
-      Object.entries(draftElements).forEach(([id, updates]) => {
+      const updatedPositions: Record<string, Partial<BoardElement>> = { ...draftElements };
+
+      if (actionState.type === 'moving') {
+        const movedIds = new Set(Object.keys(updatedPositions));
+        const userDraggedIds = new Set(
+          actionState.initialElements
+            .filter(el => el.type !== 'frame' || movedIds.has(el.id))
+            .filter(el => {
+              const isChildOfMovedFrame = el.parentId && movedIds.has(el.parentId);
+              return !isChildOfMovedFrame;
+            })
+            .map(el => el.id)
+        );
+
+        const allFrames = elements.filter(el => el.type === 'frame');
+
+        movedIds.forEach(id => {
+          const el = elements.find(e => e.id === id);
+          if (!el || el.type === 'frame') return;
+          if (!userDraggedIds.has(id)) return;
+
+          const finalX = (updatedPositions[id]?.x ?? el.x);
+          const finalY = (updatedPositions[id]?.y ?? el.y);
+          const finalW = el.width;
+          const finalH = el.height;
+
+          const elCenterX = finalX + finalW / 2;
+          const elCenterY = finalY + finalH / 2;
+
+          let foundFrame: string | undefined;
+          for (const frame of allFrames) {
+            const frameX = updatedPositions[frame.id]?.x ?? frame.x;
+            const frameY = updatedPositions[frame.id]?.y ?? frame.y;
+            const titleBarHeight = 32;
+
+            if (
+              elCenterX >= frameX &&
+              elCenterX <= frameX + frame.width &&
+              elCenterY >= frameY + titleBarHeight &&
+              elCenterY <= frameY + frame.height
+            ) {
+              foundFrame = frame.id;
+              break;
+            }
+          }
+
+          if (foundFrame) {
+            updatedPositions[id] = { ...updatedPositions[id], parentId: foundFrame };
+          } else if (el.parentId) {
+            updatedPositions[id] = { ...updatedPositions[id], parentId: undefined };
+          }
+        });
+      }
+
+      Object.entries(updatedPositions).forEach(([id, updates]) => {
         updateElement(id, updates);
       });
       setDraftElements({});
@@ -239,17 +300,24 @@ export function Canvas({
     const el = elements.find(e => e.id === id);
     if (el && el.type === 'image') {
       updateElement(id, { caption: text } as any);
+    } else if (el && el.type === 'frame') {
+      updateElement(id, { title: text } as any);
     } else {
       updateElement(id, { text } as any);
     }
   };
 
-  const renderElements = elements.map(el => {
-    if (draftElements[el.id]) {
-      return { ...el, ...draftElements[el.id] };
-    }
-    return el;
-  });
+  const renderElements = useMemo(() => {
+    const resolved = elements.map(el => {
+      if (draftElements[el.id]) {
+        return { ...el, ...draftElements[el.id] };
+      }
+      return el;
+    });
+    const frames = resolved.filter(el => el.type === 'frame');
+    const nonFrames = resolved.filter(el => el.type !== 'frame');
+    return [...frames, ...nonFrames];
+  }, [elements, draftElements]);
 
   return (
     <div 

@@ -74,7 +74,14 @@ export default function Board() {
   }, [addElement, camera]);
 
   const handleDeleteElement = useCallback((id: string) => {
-    setElements((prev: BoardElement[]) => prev.filter(el => el.id !== id));
+    setElements((prev: BoardElement[]) => {
+      const el = prev.find(e => e.id === id);
+      const filtered = prev.filter(e => e.id !== id);
+      if (el?.type === 'frame') {
+        return filtered.map(e => e.parentId === id ? { ...e, parentId: undefined } : e) as BoardElement[];
+      }
+      return filtered;
+    });
     setSelectedIds((prev: string[]) => prev.filter(sid => sid !== id));
   }, [setElements, setSelectedIds]);
 
@@ -107,6 +114,7 @@ export default function Board() {
       if (e.key === 'v') setActionState({ type: 'idle' });
       if (e.key === 's') setActionState({ type: 'creating', elementType: 'sticky', color: '#Fef08a' });
       if (e.key === 't') setActionState({ type: 'creating', elementType: 'text', color: '#000000' });
+      if (e.key === 'f') setActionState({ type: 'creating', elementType: 'frame', color: '#f3f4f6' });
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);

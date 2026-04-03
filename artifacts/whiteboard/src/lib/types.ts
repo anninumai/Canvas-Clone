@@ -1,4 +1,4 @@
-export type ElementType = 'sticky' | 'shape' | 'text' | 'image';
+export type ElementType = 'sticky' | 'shape' | 'text' | 'image' | 'frame';
 export type ShapeType = 'rectangle' | 'ellipse' | 'diamond' | 'arrow' | 'line';
 
 export interface Point {
@@ -29,6 +29,7 @@ export interface BaseElement {
   color: string;
   rotation?: number;
   isLocked?: boolean;
+  parentId?: string;
 }
 
 export interface StickyElement extends BaseElement {
@@ -61,7 +62,12 @@ export interface ImageElement extends BaseElement {
   caption?: string;
 }
 
-export type BoardElement = StickyElement | ShapeElement | TextElement | ImageElement;
+export interface FrameElement extends BaseElement {
+  type: 'frame';
+  title: string;
+}
+
+export type BoardElement = StickyElement | ShapeElement | TextElement | ImageElement | FrameElement;
 
 export type ActionState =
   | { type: 'idle' }

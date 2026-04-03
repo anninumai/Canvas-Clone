@@ -73,7 +73,15 @@ export function useBoard({ initialCamera = { x: 0, y: 0, zoom: 1 } }: UseBoardPr
 
   const deleteSelected = useCallback(() => {
     if (selectedIds.length === 0) return;
-    setElements((prev) => prev.filter((el) => !selectedIds.includes(el.id)));
+    const deletedSet = new Set(selectedIds);
+    setElements((prev) => {
+      const filtered = prev.filter((el) => !deletedSet.has(el.id));
+      return filtered.map(el => 
+        el.parentId && deletedSet.has(el.parentId) 
+          ? { ...el, parentId: undefined } as BoardElement 
+          : el
+      );
+    });
     setSelectedIds([]);
   }, [selectedIds, setElements]);
 

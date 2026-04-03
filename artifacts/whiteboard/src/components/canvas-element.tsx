@@ -166,6 +166,35 @@ export function CanvasElement({
       );
     }
 
+    if (element.type === 'frame') {
+      return (
+        <div className="w-full h-full flex flex-col">
+          <div className="flex items-center h-8 px-3 shrink-0">
+            {isEditing ? (
+              <input
+                ref={captionInputRef}
+                type="text"
+                value={element.title}
+                onChange={(e) => onTextChange(element.id, e.target.value)}
+                onBlur={handleBlur}
+                className="text-sm font-semibold bg-transparent outline-none text-foreground w-full"
+                onPointerDown={e => e.stopPropagation()}
+                autoFocus
+              />
+            ) : (
+              <span className="text-sm font-semibold text-foreground truncate">
+                {element.title || 'Frame'}
+              </span>
+            )}
+          </div>
+          <div
+            className="flex-1 rounded-xl border-2 border-border/50 bg-muted/30"
+            style={{ backgroundColor: element.color === 'transparent' ? undefined : `${element.color}15` }}
+          />
+        </div>
+      );
+    }
+
     if (element.type === 'image') {
       const hasCaption = element.caption !== undefined && element.caption !== '';
       const captionHeight = 44;
