@@ -34,6 +34,24 @@ export function Canvas({
   const containerRef = useRef<HTMLDivElement>(null);
   const [draftElements, setDraftElements] = useState<Record<string, Partial<BoardElement>>>({});
 
+  const adoptElementsIntoFrame = (frameId: string, frameX: number, frameY: number, frameW: number, frameH: number) => {
+    const titleBarHeight = 32;
+    elements.forEach(el => {
+      if (el.type === 'frame' || el.id === frameId) return;
+      if (el.parentId) return;
+      const elCenterX = el.x + el.width / 2;
+      const elCenterY = el.y + el.height / 2;
+      if (
+        elCenterX >= frameX &&
+        elCenterX <= frameX + frameW &&
+        elCenterY >= frameY + titleBarHeight &&
+        elCenterY <= frameY + frameH
+      ) {
+        updateElement(el.id, { parentId: frameId });
+      }
+    });
+  };
+
   const screenToCanvas = (x: number, y: number) => {
     return {
       x: (x - camera.x) / camera.zoom,
@@ -89,6 +107,7 @@ export function Canvas({
         addElement({ ...baseEl, type: 'shape', shapeType: actionState.shapeType || 'rectangle' });
       } else if (actionState.elementType === 'frame') {
         addElement({ ...baseEl, type: 'frame', title: 'Frame', color: '#f3f4f6' });
+        adoptElementsIntoFrame(newId, baseEl.x, baseEl.y, baseEl.width, baseEl.height);
       }
       return;
     }
@@ -310,6 +329,34 @@ export function Canvas({
       Object.entries(updatedPositions).forEach(([id, updates]) => {
         updateElement(id, updates);
       });
+
+      if (actionState.type === 'resizing') {
+        const resizedEl = elements.find(e => e.id === actionState.elementId);
+        if (resizedEl && resizedEl.type === 'frame') {
+          const draft = draftElements[resizedEl.id];
+          const frameX = draft?.x ?? resizedEl.x;
+          const frameY = draft?.y ?? resizedEl.y;
+          const frameW = draft?.width ?? resizedEl.width;
+          const frameH = draft?.height ?? resizedEl.height;
+          const titleBarHeight = 32;
+          elements.forEach(el => {
+            if (el.type === 'frame' || el.id === resizedEl.id) return;
+            const elCenterX = el.x + el.width / 2;
+            const elCenterY = el.y + el.height / 2;
+            const isInside =
+              elCenterX >= frameX &&
+              elCenterX <= frameX + frameW &&
+              elCenterY >= frameY + titleBarHeight &&
+              elCenterY <= frameY + frameH;
+            if (isInside && !el.parentId) {
+              updateElement(el.id, { parentId: resizedEl.id });
+            } else if (!isInside && el.parentId === resizedEl.id) {
+              updateElement(el.id, { parentId: undefined });
+            }
+          });
+        }
+      }
+
       setDraftElements({});
     }
 
