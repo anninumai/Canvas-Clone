@@ -65,6 +65,8 @@ export interface ImageElement extends BaseElement {
 export interface FrameElement extends BaseElement {
   type: 'frame';
   title: string;
+  titleBoxText?: string;
+  titleBoxColor?: string;
 }
 
 export type BoardElement = StickyElement | ShapeElement | TextElement | ImageElement | FrameElement;

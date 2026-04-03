@@ -1,7 +1,7 @@
 import { useState, useRef, useEffect } from 'react';
-import { BoardElement, Camera } from '@/lib/types';
+import { BoardElement, Camera, ELEMENT_COLORS } from '@/lib/types';
 import {
-  ArrowUpToLine, ArrowDownToLine, ArrowUp, ArrowDown, Trash2, Copy
+  ArrowUpToLine, ArrowDownToLine, ArrowUp, ArrowDown, Trash2, Copy, Plus
 } from 'lucide-react';
 
 interface CanvasElementProps {
@@ -11,6 +11,8 @@ interface CanvasElementProps {
   onPointerDown: (e: React.PointerEvent, id: string) => void;
   onDoubleClick: (id: string) => void;
   onTextChange: (id: string, newText: string) => void;
+  onFrameTitleBoxChange?: (id: string, text: string) => void;
+  onFrameTitleBoxColorChange?: (id: string, color: string) => void;
   onBringToFront: (id: string) => void;
   onSendToBack: (id: string) => void;
   onBringForward: (id: string) => void;
@@ -27,12 +29,15 @@ interface ContextMenuState {
 
 export function CanvasElement({ 
   element, isSelected, camera, onPointerDown, onDoubleClick, onTextChange,
+  onFrameTitleBoxChange, onFrameTitleBoxColorChange,
   onBringToFront, onSendToBack, onBringForward, onSendBackward, onDelete, onDuplicate
 }: CanvasElementProps) {
   const [isEditing, setIsEditing] = useState(false);
+  const [editingTitleBox, setEditingTitleBox] = useState(false);
   const [contextMenu, setContextMenu] = useState<ContextMenuState>({ visible: false, x: 0, y: 0 });
   const inputRef = useRef<HTMLTextAreaElement>(null);
   const captionInputRef = useRef<HTMLInputElement>(null);
+  const titleBoxInputRef = useRef<HTMLTextAreaElement>(null);
   const menuRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -44,6 +49,12 @@ export function CanvasElement({
       captionInputRef.current.focus();
     }
   }, [isEditing]);
+
+  useEffect(() => {
+    if (editingTitleBox && titleBoxInputRef.current) {
+      titleBoxInputRef.current.focus();
+    }
+  }, [editingTitleBox]);
 
   useEffect(() => {
     if (!contextMenu.visible) return;
@@ -167,6 +178,10 @@ export function CanvasElement({
     }
 
     if (element.type === 'frame') {
+      const titleBoxColor = element.titleBoxColor || '#Fef08a';
+      const hasTitleBox = element.titleBoxText !== undefined;
+      const titleBoxHeight = 60;
+
       return (
         <div className="w-full h-full flex flex-col">
           <div className="flex items-center h-8 px-3 shrink-0">
@@ -188,9 +203,67 @@ export function CanvasElement({
             )}
           </div>
           <div
-            className="flex-1 rounded-xl border-2 border-border/50 bg-muted/30"
+            className="flex-1 rounded-xl border-2 border-border/50 bg-muted/30 relative flex flex-col"
             style={{ backgroundColor: element.color === 'transparent' ? undefined : `${element.color}15` }}
-          />
+          >
+            <div className="flex-1" />
+            {hasTitleBox ? (
+              <div
+                className="mx-3 mb-3 rounded-lg px-4 py-3 shadow-sm border border-black/5 relative group/titlebox"
+                style={{ backgroundColor: titleBoxColor, minHeight: `${titleBoxHeight}px` }}
+                onDoubleClick={(e) => {
+                  e.stopPropagation();
+                  setEditingTitleBox(true);
+                }}
+              >
+                {editingTitleBox ? (
+                  <textarea
+                    ref={titleBoxInputRef}
+                    value={element.titleBoxText || ''}
+                    onChange={(e) => onFrameTitleBoxChange?.(element.id, e.target.value)}
+                    onBlur={() => setEditingTitleBox(false)}
+                    className="w-full bg-transparent resize-none outline-none text-black/80 font-medium text-base"
+                    style={{ minHeight: '36px' }}
+                    onPointerDown={e => e.stopPropagation()}
+                  />
+                ) : (
+                  <div className="text-black/80 font-medium text-base whitespace-pre-wrap break-words">
+                    {element.titleBoxText || 'Double click to edit...'}
+                  </div>
+                )}
+                {isSelected && !editingTitleBox && (
+                  <div className="absolute -top-2 -right-2 flex gap-0.5 opacity-0 group-hover/titlebox:opacity-100 transition-opacity">
+                    {ELEMENT_COLORS.slice(0, 6).map(c => (
+                      <button
+                        key={c}
+                        className={`w-4 h-4 rounded-full border shadow-sm hover:scale-125 transition-transform ${titleBoxColor === c ? 'ring-1 ring-black/30' : 'border-black/10'}`}
+                        style={{ backgroundColor: c }}
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          onFrameTitleBoxColorChange?.(element.id, c);
+                        }}
+                        onPointerDown={e => e.stopPropagation()}
+                      />
+                    ))}
+                  </div>
+                )}
+              </div>
+            ) : (
+              isSelected && (
+                <button
+                  className="mx-3 mb-3 rounded-lg px-4 py-2 border-2 border-dashed border-border/60 text-muted-foreground text-sm flex items-center justify-center gap-2 hover:bg-muted/40 transition-colors"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    onFrameTitleBoxChange?.(element.id, '');
+                  }}
+                  onPointerDown={e => e.stopPropagation()}
+                >
+                  <Plus className="w-4 h-4" />
+                  Add title box
+                </button>
+              )
+            )}
+          </div>
         </div>
       );
     }

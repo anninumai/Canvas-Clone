@@ -307,6 +307,14 @@ export function Canvas({
     }
   };
 
+  const handleFrameTitleBoxChange = (id: string, text: string) => {
+    updateElement(id, { titleBoxText: text } as any);
+  };
+
+  const handleFrameTitleBoxColorChange = (id: string, color: string) => {
+    updateElement(id, { titleBoxColor: color } as any);
+  };
+
   const renderElements = useMemo(() => {
     const resolved = elements.map(el => {
       if (draftElements[el.id]) {
@@ -352,6 +360,8 @@ export function Canvas({
             onPointerDown={handleElementPointerDown}
             onDoubleClick={handleDoubleClick}
             onTextChange={handleTextChange}
+            onFrameTitleBoxChange={handleFrameTitleBoxChange}
+            onFrameTitleBoxColorChange={handleFrameTitleBoxColorChange}
             onBringToFront={onBringToFront}
             onSendToBack={onSendToBack}
             onBringForward={onBringForward}
