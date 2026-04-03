@@ -1,6 +1,7 @@
 import { useState, useRef, useEffect } from 'react';
 import { useLocation } from 'wouter';
 import { BoardElement, ImageGroup, TITLE_BOX_COLORS } from '@/lib/types';
+import { Pencil, ExternalLink } from 'lucide-react';
 
 interface GroupTitleBoxProps {
   group: ImageGroup;
@@ -17,6 +18,7 @@ export function GroupTitleBox({ group, groupElements, isAnySelected, onUpdateGro
   useEffect(() => {
     if (isEditing && inputRef.current) {
       inputRef.current.focus();
+      inputRef.current.setSelectionRange(inputRef.current.value.length, inputRef.current.value.length);
     }
   }, [isEditing]);
 
@@ -31,12 +33,6 @@ export function GroupTitleBox({ group, groupElements, isAnySelected, onUpdateGro
   const boxX = centerX - boxWidth / 2;
   const boxY = maxY + 12;
 
-  const handleClick = () => {
-    if (!isEditing && group.titleBoxText) {
-      navigate(`/goal/${group.id}`);
-    }
-  };
-
   return (
     <div
       className="absolute group/gtb"
@@ -49,12 +45,8 @@ export function GroupTitleBox({ group, groupElements, isAnySelected, onUpdateGro
       onPointerDown={e => e.stopPropagation()}
     >
       <div
-        className={`rounded-lg px-4 py-2.5 shadow-sm border border-black/5 relative ${
-          isEditing ? 'cursor-text' : group.titleBoxText ? 'cursor-pointer hover:shadow-md transition-shadow' : 'cursor-text'
-        }`}
+        className="rounded-lg px-4 py-2.5 shadow-sm border border-black/5 relative"
         style={{ backgroundColor: group.titleBoxColor }}
-        onDoubleClick={() => setIsEditing(true)}
-        onClick={handleClick}
       >
         {isEditing ? (
           <textarea
@@ -62,17 +54,51 @@ export function GroupTitleBox({ group, groupElements, isAnySelected, onUpdateGro
             value={group.titleBoxText}
             onChange={(e) => onUpdateGroup(group.id, { titleBoxText: e.target.value })}
             onBlur={() => setIsEditing(false)}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter' && !e.shiftKey) {
+                e.preventDefault();
+                setIsEditing(false);
+              }
+            }}
             className="w-full bg-transparent resize-none outline-none text-black/80 font-semibold text-sm"
             style={{ minHeight: '24px' }}
             placeholder="Write your goal..."
             onPointerDown={e => e.stopPropagation()}
-            onClick={e => e.stopPropagation()}
           />
         ) : (
-          <div className="text-black/80 font-semibold text-sm whitespace-pre-wrap break-words min-h-[24px]">
-            {group.titleBoxText || 'Double click to write...'}
+          <div className="flex items-start gap-2">
+            <div className="text-black/80 font-semibold text-sm whitespace-pre-wrap break-words min-h-[24px] flex-1">
+              {group.titleBoxText || 'Click ✏️ to write...'}
+            </div>
+            <div className="flex items-center gap-1 shrink-0 opacity-0 group-hover/gtb:opacity-100 transition-opacity">
+              <button
+                className="w-6 h-6 rounded-md bg-black/10 hover:bg-black/20 flex items-center justify-center transition-colors"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  setIsEditing(true);
+                }}
+                onPointerDown={e => e.stopPropagation()}
+                title="Edit title"
+              >
+                <Pencil className="w-3 h-3 text-black/60" />
+              </button>
+              {group.titleBoxText && (
+                <button
+                  className="w-6 h-6 rounded-md bg-black/10 hover:bg-black/20 flex items-center justify-center transition-colors"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    navigate(`/goal/${group.id}`);
+                  }}
+                  onPointerDown={e => e.stopPropagation()}
+                  title="Open detail page"
+                >
+                  <ExternalLink className="w-3 h-3 text-black/60" />
+                </button>
+              )}
+            </div>
           </div>
         )}
+
         {isAnySelected && !isEditing && (
           <div className="absolute -top-2 -right-2 flex gap-0.5 opacity-0 group-hover/gtb:opacity-100 transition-opacity">
             {TITLE_BOX_COLORS.map(c => (

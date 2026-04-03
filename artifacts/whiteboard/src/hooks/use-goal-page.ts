@@ -1,8 +1,9 @@
 import { useState, useEffect, useCallback, useMemo } from 'react';
-import { GoalPageData, GoalImage, ImageGroup } from '../lib/types';
+import { GoalPageData, GoalImage, ImageGroup, BoardElement, ImageElement } from '../lib/types';
 
 const GOAL_PAGES_KEY = 'whiteboard-goal-pages';
 const GROUPS_STORAGE_KEY = 'whiteboard-groups';
+const BOARD_STORAGE_KEY = 'whiteboard-state';
 
 export function useGoalPage(groupId: string) {
   const [goalData, setGoalDataState] = useState<GoalPageData>({
@@ -12,6 +13,7 @@ export function useGoalPage(groupId: string) {
     isStarred: false,
   });
   const [group, setGroup] = useState<ImageGroup | null>(null);
+  const [boardImages, setBoardImages] = useState<GoalImage[]>([]);
   const [selectedTag, setSelectedTag] = useState<string | null>(null);
   const [selectedImageId, setSelectedImageId] = useState<string | null>(null);
 
@@ -30,6 +32,26 @@ export function useGoalPage(groupId: string) {
         const groups: ImageGroup[] = JSON.parse(savedGroups);
         const found = groups.find(g => g.id === groupId);
         if (found) setGroup(found);
+      } catch {}
+    }
+    const savedBoard = localStorage.getItem(BOARD_STORAGE_KEY);
+    if (savedBoard) {
+      try {
+        const elements: BoardElement[] = JSON.parse(savedBoard);
+        const groupImages = elements.filter(
+          (el): el is ImageElement => el.type === 'image' && el.groupId === groupId
+        );
+        const converted: GoalImage[] = groupImages.map((el, i) => ({
+          id: `board-${el.id}`,
+          src: el.src,
+          x: 20 + (i % 3) * 220,
+          y: 20 + Math.floor(i / 3) * 260,
+          width: Math.min(el.width, 200),
+          height: Math.min(el.height, 240),
+          tags: [],
+          caption: el.caption,
+        }));
+        setBoardImages(converted);
       } catch {}
     }
   }, [groupId]);
@@ -93,6 +115,10 @@ export function useGoalPage(groupId: string) {
   }, [setGoalData, selectedTag]);
 
   const updateImage = useCallback((id: string, updates: Partial<GoalImage>) => {
+    if (id.startsWith('board-')) {
+      setBoardImages(prev => prev.map(img => img.id === id ? { ...img, ...updates } : img));
+      return;
+    }
     setGoalData(prev => ({
       ...prev,
       images: prev.images.map(img => img.id === id ? { ...img, ...updates } : img),
@@ -100,6 +126,11 @@ export function useGoalPage(groupId: string) {
   }, [setGoalData]);
 
   const deleteImage = useCallback((id: string) => {
+    if (id.startsWith('board-')) {
+      setBoardImages(prev => prev.filter(img => img.id !== id));
+      setSelectedImageId(null);
+      return;
+    }
     setGoalData(prev => ({
       ...prev,
       images: prev.images.filter(img => img.id !== id),
@@ -108,6 +139,14 @@ export function useGoalPage(groupId: string) {
   }, [setGoalData]);
 
   const addTagToImage = useCallback((imageId: string, tag: string) => {
+    if (imageId.startsWith('board-')) {
+      setBoardImages(prev => prev.map(img => {
+        if (img.id !== imageId) return img;
+        if (img.tags.includes(tag)) return img;
+        return { ...img, tags: [...img.tags, tag] };
+      }));
+      return;
+    }
     setGoalData(prev => ({
       ...prev,
       images: prev.images.map(img => {
@@ -119,6 +158,13 @@ export function useGoalPage(groupId: string) {
   }, [setGoalData]);
 
   const removeTagFromImage = useCallback((imageId: string, tag: string) => {
+    if (imageId.startsWith('board-')) {
+      setBoardImages(prev => prev.map(img => {
+        if (img.id !== imageId) return img;
+        return { ...img, tags: img.tags.filter(t => t !== tag) };
+      }));
+      return;
+    }
     setGoalData(prev => ({
       ...prev,
       images: prev.images.map(img => {
@@ -128,10 +174,16 @@ export function useGoalPage(groupId: string) {
     }));
   }, [setGoalData]);
 
+  const allImages = useMemo(() => {
+    const goalImgIds = new Set(goalData.images.map(img => img.id));
+    const uniqueBoardImages = boardImages.filter(img => !goalImgIds.has(img.id));
+    return [...uniqueBoardImages, ...goalData.images];
+  }, [goalData.images, boardImages]);
+
   const filteredImages = useMemo(() => {
-    if (!selectedTag) return goalData.images;
-    return goalData.images.filter(img => img.tags.includes(selectedTag));
-  }, [goalData.images, selectedTag]);
+    if (!selectedTag) return allImages;
+    return allImages.filter(img => img.tags.includes(selectedTag));
+  }, [allImages, selectedTag]);
 
   return {
     goalData,
