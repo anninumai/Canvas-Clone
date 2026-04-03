@@ -1,9 +1,22 @@
 import { useState, useEffect, useCallback, useMemo } from 'react';
-import { GoalPageData, GoalImage, ImageGroup, BoardElement, ImageElement } from '../lib/types';
+import { GoalPageData, GoalImage, ImageGroup, BoardElement, ImageElement, ALL_CANVAS_KEY } from '../lib/types';
 
 const GOAL_PAGES_KEY = 'whiteboard-goal-pages';
 const GROUPS_STORAGE_KEY = 'whiteboard-groups';
 const BOARD_STORAGE_KEY = 'whiteboard-state';
+
+function migrateImage(img: any): GoalImage {
+  if (img.positions) return img as GoalImage;
+  return {
+    id: img.id,
+    src: img.src,
+    width: img.width,
+    height: img.height,
+    tags: img.tags || [],
+    caption: img.caption,
+    positions: { [ALL_CANVAS_KEY]: { x: img.x ?? 100, y: img.y ?? 100 } },
+  };
+}
 
 export function useGoalPage(groupId: string) {
   const [goalData, setGoalDataState] = useState<GoalPageData>({
@@ -17,13 +30,20 @@ export function useGoalPage(groupId: string) {
   const [selectedTag, setSelectedTag] = useState<string | null>(null);
   const [selectedImageId, setSelectedImageId] = useState<string | null>(null);
 
+  const currentCanvas = selectedTag ?? ALL_CANVAS_KEY;
+
   useEffect(() => {
     const savedPages = localStorage.getItem(GOAL_PAGES_KEY);
     if (savedPages) {
       try {
         const pages: GoalPageData[] = JSON.parse(savedPages);
         const found = pages.find(p => p.groupId === groupId);
-        if (found) setGoalDataState(found);
+        if (found) {
+          setGoalDataState({
+            ...found,
+            images: found.images.map(migrateImage),
+          });
+        }
       } catch {}
     }
     const savedGroups = localStorage.getItem(GROUPS_STORAGE_KEY);
@@ -44,12 +64,16 @@ export function useGoalPage(groupId: string) {
         const converted: GoalImage[] = groupImages.map((el, i) => ({
           id: `board-${el.id}`,
           src: el.src,
-          x: 20 + (i % 3) * 220,
-          y: 20 + Math.floor(i / 3) * 260,
           width: Math.min(el.width, 200),
           height: Math.min(el.height, 240),
           tags: [],
           caption: el.caption,
+          positions: {
+            [ALL_CANVAS_KEY]: {
+              x: 20 + (i % 3) * 220,
+              y: 20 + Math.floor(i / 3) * 260,
+            },
+          },
         }));
         setBoardImages(converted);
       } catch {}
@@ -102,28 +126,48 @@ export function useGoalPage(groupId: string) {
   }, [goalData.memo]);
 
   const addImage = useCallback((src: string, width: number, height: number) => {
+    const pos = {
+      x: 20 + Math.random() * 200,
+      y: 20 + Math.random() * 200,
+    };
+    const positions: Record<string, { x: number; y: number }> = {
+      [ALL_CANVAS_KEY]: { ...pos },
+    };
+    if (currentCanvas !== ALL_CANVAS_KEY) {
+      positions[currentCanvas] = { ...pos };
+    }
     const newImg: GoalImage = {
       id: Math.random().toString(36).substring(7),
       src,
-      x: 300 + Math.random() * 200,
-      y: 50 + Math.random() * 200,
       width,
       height,
-      tags: selectedTag ? [selectedTag] : [],
+      tags: currentCanvas !== ALL_CANVAS_KEY ? [currentCanvas] : [],
+      positions,
     };
     setGoalData(prev => ({ ...prev, images: [...prev.images, newImg] }));
-  }, [setGoalData, selectedTag]);
+  }, [setGoalData, currentCanvas]);
 
-  const updateImage = useCallback((id: string, updates: Partial<GoalImage>) => {
+  const getImagePos = useCallback((img: GoalImage) => {
+    return img.positions[currentCanvas] ?? img.positions[ALL_CANVAS_KEY] ?? { x: 50, y: 50 };
+  }, [currentCanvas]);
+
+  const updateImagePosition = useCallback((id: string, x: number, y: number) => {
+    const canvas = currentCanvas;
     if (id.startsWith('board-')) {
-      setBoardImages(prev => prev.map(img => img.id === id ? { ...img, ...updates } : img));
+      setBoardImages(prev => prev.map(img => {
+        if (img.id !== id) return img;
+        return { ...img, positions: { ...img.positions, [canvas]: { x, y } } };
+      }));
       return;
     }
     setGoalData(prev => ({
       ...prev,
-      images: prev.images.map(img => img.id === id ? { ...img, ...updates } : img),
+      images: prev.images.map(img => {
+        if (img.id !== id) return img;
+        return { ...img, positions: { ...img.positions, [canvas]: { x, y } } };
+      }),
     }));
-  }, [setGoalData]);
+  }, [setGoalData, currentCanvas]);
 
   const deleteImage = useCallback((id: string) => {
     if (id.startsWith('board-')) {
@@ -143,7 +187,13 @@ export function useGoalPage(groupId: string) {
       setBoardImages(prev => prev.map(img => {
         if (img.id !== imageId) return img;
         if (img.tags.includes(tag)) return img;
-        return { ...img, tags: [...img.tags, tag] };
+        const newTags = [...img.tags, tag];
+        const newPositions = { ...img.positions };
+        if (!newPositions[tag]) {
+          const allPos = img.positions[currentCanvas] ?? img.positions[ALL_CANVAS_KEY] ?? { x: 50, y: 50 };
+          newPositions[tag] = { ...allPos };
+        }
+        return { ...img, tags: newTags, positions: newPositions };
       }));
       return;
     }
@@ -152,16 +202,24 @@ export function useGoalPage(groupId: string) {
       images: prev.images.map(img => {
         if (img.id !== imageId) return img;
         if (img.tags.includes(tag)) return img;
-        return { ...img, tags: [...img.tags, tag] };
+        const newTags = [...img.tags, tag];
+        const newPositions = { ...img.positions };
+        if (!newPositions[tag]) {
+          const allPos = img.positions[currentCanvas] ?? img.positions[ALL_CANVAS_KEY] ?? { x: 50, y: 50 };
+          newPositions[tag] = { ...allPos };
+        }
+        return { ...img, tags: newTags, positions: newPositions };
       }),
     }));
-  }, [setGoalData]);
+  }, [setGoalData, currentCanvas]);
 
   const removeTagFromImage = useCallback((imageId: string, tag: string) => {
     if (imageId.startsWith('board-')) {
       setBoardImages(prev => prev.map(img => {
         if (img.id !== imageId) return img;
-        return { ...img, tags: img.tags.filter(t => t !== tag) };
+        const newPositions = { ...img.positions };
+        delete newPositions[tag];
+        return { ...img, tags: img.tags.filter(t => t !== tag), positions: newPositions };
       }));
       return;
     }
@@ -169,7 +227,9 @@ export function useGoalPage(groupId: string) {
       ...prev,
       images: prev.images.map(img => {
         if (img.id !== imageId) return img;
-        return { ...img, tags: img.tags.filter(t => t !== tag) };
+        const newPositions = { ...img.positions };
+        delete newPositions[tag];
+        return { ...img, tags: img.tags.filter(t => t !== tag), positions: newPositions };
       }),
     }));
   }, [setGoalData]);
@@ -180,10 +240,10 @@ export function useGoalPage(groupId: string) {
     return [...uniqueBoardImages, ...goalData.images];
   }, [goalData.images, boardImages]);
 
-  const filteredImages = useMemo(() => {
-    if (!selectedTag) return allImages;
-    return allImages.filter(img => img.tags.includes(selectedTag));
-  }, [allImages, selectedTag]);
+  const canvasImages = useMemo(() => {
+    if (currentCanvas === ALL_CANVAS_KEY) return allImages;
+    return allImages.filter(img => img.tags.includes(currentCanvas));
+  }, [allImages, currentCanvas]);
 
   return {
     goalData,
@@ -193,13 +253,15 @@ export function useGoalPage(groupId: string) {
     setSelectedTag,
     selectedImageId,
     setSelectedImageId,
+    currentCanvas,
     setMemo,
     toggleStar,
     addImage,
-    updateImage,
+    getImagePos,
+    updateImagePosition,
     deleteImage,
     addTagToImage,
     removeTagFromImage,
-    filteredImages,
+    canvasImages,
   };
 }

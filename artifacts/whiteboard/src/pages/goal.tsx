@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useRoute, useLocation } from 'wouter';
 import { useGoalPage } from '@/hooks/use-goal-page';
-import { GoalImage } from '@/lib/types';
+import { GoalImage, ALL_CANVAS_KEY } from '@/lib/types';
 import { ArrowLeft, Star, Trash2, X } from 'lucide-react';
 
 export default function GoalPage() {
@@ -17,14 +17,16 @@ export default function GoalPage() {
     setSelectedTag,
     selectedImageId,
     setSelectedImageId,
+    currentCanvas,
     setMemo,
     toggleStar,
     addImage,
-    updateImage,
+    getImagePos,
+    updateImagePosition,
     deleteImage,
     addTagToImage,
     removeTagFromImage,
-    filteredImages,
+    canvasImages,
   } = useGoalPage(groupId);
 
   const canvasRef = useRef<HTMLDivElement>(null);
@@ -118,12 +120,13 @@ export default function GoalPage() {
   const handleImagePointerDown = (e: React.PointerEvent, img: GoalImage) => {
     e.stopPropagation();
     setSelectedImageId(img.id);
+    const pos = getImagePos(img);
     setDragging({
       id: img.id,
       startX: e.clientX,
       startY: e.clientY,
-      imgX: img.x,
-      imgY: img.y,
+      imgX: pos.x,
+      imgY: pos.y,
     });
   };
 
@@ -131,10 +134,7 @@ export default function GoalPage() {
     if (!dragging) return;
     const dx = e.clientX - dragging.startX;
     const dy = e.clientY - dragging.startY;
-    updateImage(dragging.id, {
-      x: dragging.imgX + dx,
-      y: dragging.imgY + dy,
-    });
+    updateImagePosition(dragging.id, dragging.imgX + dx, dragging.imgY + dy);
   };
 
   const handlePointerUp = () => {
@@ -143,6 +143,7 @@ export default function GoalPage() {
 
   const titleColor = group?.titleBoxColor || '#Fef08a';
   const titleText = group?.titleBoxText || 'Untitled Goal';
+  const isTagCanvas = currentCanvas !== ALL_CANVAS_KEY;
 
   return (
     <div className="w-full h-[100dvh] flex flex-col bg-white overflow-hidden">
@@ -166,10 +167,25 @@ export default function GoalPage() {
           >
             {titleText}
           </h1>
+          {isTagCanvas && (
+            <span className="px-3 py-1 rounded-full text-sm font-bold bg-gray-900 text-white">
+              #{currentCanvas}
+            </span>
+          )}
         </div>
 
         {tags.length > 0 && (
           <div className="flex items-center gap-2 flex-wrap">
+            <button
+              className={`px-3 py-1 rounded-full text-sm font-medium border transition-colors ${
+                !selectedTag
+                  ? 'bg-gray-900 text-white border-gray-900'
+                  : 'bg-gray-100 text-gray-700 border-gray-200 hover:bg-gray-200'
+              }`}
+              onClick={() => setSelectedTag(null)}
+            >
+              All
+            </button>
             {tags.map(tag => (
               <button
                 key={tag}
@@ -183,14 +199,6 @@ export default function GoalPage() {
                 #{tag}
               </button>
             ))}
-            {selectedTag && (
-              <button
-                className="text-xs text-gray-500 hover:text-gray-700 ml-1"
-                onClick={() => setSelectedTag(null)}
-              >
-                Clear filter
-              </button>
-            )}
           </div>
         )}
       </div>
@@ -201,7 +209,7 @@ export default function GoalPage() {
             <textarea
               value={goalData.memo}
               onChange={(e) => setMemo(e.target.value)}
-              placeholder="メモを書く...&#10;&#10;#タグ を使ってカテゴリを作成"
+              placeholder={"メモを書く...\n\n#タグ を使ってカテゴリを作成"}
               className="w-full h-full resize-none outline-none text-sm text-gray-800 leading-relaxed font-normal"
               style={{ minHeight: '300px' }}
             />
@@ -218,26 +226,32 @@ export default function GoalPage() {
         >
           <div id="goal-canvas-bg" className="absolute inset-0" />
 
-          {filteredImages.map(img => (
-            <GoalImageCard
-              key={img.id}
-              image={img}
-              isSelected={selectedImageId === img.id}
-              availableTags={tags}
-              onPointerDown={(e) => handleImagePointerDown(e, img)}
-              onAddTag={(tag) => addTagToImage(img.id, tag)}
-              onRemoveTag={(tag) => removeTagFromImage(img.id, tag)}
-              onDelete={() => deleteImage(img.id)}
-            />
-          ))}
+          {canvasImages.map(img => {
+            const pos = getImagePos(img);
+            return (
+              <GoalImageCard
+                key={img.id}
+                image={img}
+                posX={pos.x}
+                posY={pos.y}
+                isSelected={selectedImageId === img.id}
+                availableTags={tags}
+                isTagCanvas={isTagCanvas}
+                onPointerDown={(e) => handleImagePointerDown(e, img)}
+                onAddTag={(tag) => addTagToImage(img.id, tag)}
+                onRemoveTag={(tag) => removeTagFromImage(img.id, tag)}
+                onDelete={() => deleteImage(img.id)}
+              />
+            );
+          })}
 
-          {filteredImages.length === 0 && (
+          {canvasImages.length === 0 && (
             <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
               <div className="text-center text-gray-400">
                 <p className="text-lg mb-2">画像をここにドラッグ&ドロップ</p>
                 <p className="text-sm">またはクリップボードから貼り付け</p>
-                {selectedTag && (
-                  <p className="text-sm mt-2">#{selectedTag} タグが自動で追加されます</p>
+                {isTagCanvas && (
+                  <p className="text-sm mt-2">#{currentCanvas} タグが自動で追加されます</p>
                 )}
               </div>
             </div>
@@ -250,15 +264,18 @@ export default function GoalPage() {
 
 interface GoalImageCardProps {
   image: GoalImage;
+  posX: number;
+  posY: number;
   isSelected: boolean;
   availableTags: string[];
+  isTagCanvas: boolean;
   onPointerDown: (e: React.PointerEvent) => void;
   onAddTag: (tag: string) => void;
   onRemoveTag: (tag: string) => void;
   onDelete: () => void;
 }
 
-function GoalImageCard({ image, isSelected, availableTags, onPointerDown, onAddTag, onRemoveTag, onDelete }: GoalImageCardProps) {
+function GoalImageCard({ image, posX, posY, isSelected, availableTags, isTagCanvas, onPointerDown, onAddTag, onRemoveTag, onDelete }: GoalImageCardProps) {
   const [showTagMenu, setShowTagMenu] = useState(false);
 
   const unusedTags = availableTags.filter(t => !image.tags.includes(t));
@@ -267,8 +284,8 @@ function GoalImageCard({ image, isSelected, availableTags, onPointerDown, onAddT
     <div
       className="absolute select-none group"
       style={{
-        left: image.x,
-        top: image.y,
+        left: posX,
+        top: posY,
         width: image.width,
         zIndex: isSelected ? 999 : undefined,
       }}
@@ -289,7 +306,7 @@ function GoalImageCard({ image, isSelected, availableTags, onPointerDown, onAddT
         )}
       </div>
 
-      {image.tags.length > 0 && (
+      {!isTagCanvas && image.tags.length > 0 && (
         <div className="flex flex-wrap gap-1 mt-1.5">
           {image.tags.map(tag => (
             <span

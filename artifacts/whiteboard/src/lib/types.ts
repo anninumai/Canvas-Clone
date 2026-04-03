@@ -80,13 +80,14 @@ export interface ImageGroup {
 export interface GoalImage {
   id: string;
   src: string;
-  x: number;
-  y: number;
   width: number;
   height: number;
   tags: string[];
   caption?: string;
+  positions: Record<string, { x: number; y: number }>;
 }
+
+export const ALL_CANVAS_KEY = '__all__';
 
 export interface GoalPageData {
   groupId: string;
