@@ -1,11 +1,13 @@
-import { useEffect, useCallback } from 'react';
+import { useEffect, useCallback, useMemo } from 'react';
 import { useBoard } from '@/hooks/use-board';
+import { useTimeline } from '@/hooks/use-timeline';
 import { Toolbar } from '@/components/toolbar';
 import { ZoomControls } from '@/components/zoom-controls';
 import { Canvas } from '@/components/canvas';
 import { ColorPicker } from '@/components/color-picker';
 import { Minimap } from '@/components/minimap';
-import { ImageElement, BoardElement } from '@/lib/types';
+import { TimelineControls } from '@/components/timeline-controls';
+import { ImageElement, BoardElement, DreamPeriod, MONTH_SPACING, TIMELINE_OFFSET_X, dateToMonthIndex, monthIndexToCanvas } from '@/lib/types';
 
 export default function Board() {
   const {
@@ -34,6 +36,36 @@ export default function Board() {
     ungroupElements,
     updateImageGroup,
   } = useBoard();
+
+  const {
+    config: timelineConfig,
+    activePeriod,
+    toggleVisible: toggleTimeline,
+    addPeriod,
+    updatePeriod,
+    deletePeriod,
+    setActivePeriod,
+  } = useTimeline();
+
+  const handleNavigateToPeriod = useCallback((period: DreamPeriod) => {
+    const startMi = dateToMonthIndex(period.startYear, period.startMonth);
+    const endMi = dateToMonthIndex(period.endYear, period.endMonth, period.endDay);
+    const midMi = (startMi + endMi) / 2;
+    const center = monthIndexToCanvas(midMi);
+    const spanMonths = endMi - startMi;
+    const zoom = Math.min(1, Math.max(0.1, (window.innerWidth * 0.6) / (spanMonths * MONTH_SPACING)));
+    setCamera({
+      x: window.innerWidth / 2 - center.x * zoom,
+      y: window.innerHeight / 2 - center.y * zoom,
+      zoom,
+    });
+  }, [setCamera]);
+
+  const viewportCenterYear = useMemo(() => {
+    const canvasCenterX = (window.innerWidth / 2 - camera.x) / camera.zoom;
+    const mi = (canvasCenterX - TIMELINE_OFFSET_X) / MONTH_SPACING;
+    return 2026 + Math.floor(mi / 12);
+  }, [camera]);
 
   const handleImageUpload = useCallback((file: File) => {
     const reader = new FileReader();
@@ -193,6 +225,8 @@ export default function Board() {
         onGroup={groupSelectedImages}
         onUngroup={ungroupElements}
         onUpdateGroup={updateImageGroup}
+        timelineVisible={timelineConfig.visible}
+        activePeriod={activePeriod}
       />
 
       <div className="absolute inset-0 pointer-events-none z-10 flex flex-col justify-between p-4">
@@ -213,6 +247,26 @@ export default function Board() {
           </div>
           
           <div className="flex flex-col gap-4 items-end">
+            <div className="flex items-center gap-2">
+              {timelineConfig.visible && (
+                <div className="bg-card/95 backdrop-blur-md rounded-xl shadow-sm border border-border/50 px-3 py-1.5 pointer-events-auto">
+                  <span className="text-lg font-bold text-cyan-600/70">{viewportCenterYear}</span>
+                </div>
+              )}
+              <div className="pointer-events-auto">
+                <TimelineControls
+                  visible={timelineConfig.visible}
+                  periods={timelineConfig.periods}
+                  activePeriodId={timelineConfig.activePeriodId}
+                  onToggleVisible={toggleTimeline}
+                  onAddPeriod={addPeriod}
+                  onUpdatePeriod={updatePeriod}
+                  onDeletePeriod={deletePeriod}
+                  onSetActivePeriod={setActivePeriod}
+                  onNavigateToPeriod={handleNavigateToPeriod}
+                />
+              </div>
+            </div>
             <ZoomControls camera={camera} setCamera={setCamera} />
             <Minimap elements={elements} camera={camera} setCamera={setCamera} />
           </div>

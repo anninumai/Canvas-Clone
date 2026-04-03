@@ -1,7 +1,8 @@
-import { useRef, useState, useMemo } from 'react';
-import { BoardElement, Camera, ActionState, Point, ImageGroup } from '@/lib/types';
+import { useRef, useState, useMemo, useEffect } from 'react';
+import { BoardElement, Camera, ActionState, Point, ImageGroup, DreamPeriod } from '@/lib/types';
 import { CanvasElement } from './canvas-element';
 import { GroupTitleBox } from './group-title-box';
+import { TimelineOverlay } from './timeline-overlay';
 
 interface CanvasProps {
   elements: BoardElement[];
@@ -23,16 +24,26 @@ interface CanvasProps {
   onGroup: () => void;
   onUngroup: (groupId: string) => void;
   onUpdateGroup: (groupId: string, updates: Partial<ImageGroup>) => void;
+  timelineVisible?: boolean;
+  activePeriod?: DreamPeriod | null;
 }
 
 export function Canvas({
   elements, imageGroups, selectedIds, camera, actionState, 
   setCamera, setActionState, addElement, updateElement, setSelectedIds,
   onBringToFront, onSendToBack, onBringForward, onSendBackward, onDelete, onDuplicate,
-  onGroup, onUngroup, onUpdateGroup
+  onGroup, onUngroup, onUpdateGroup,
+  timelineVisible = false, activePeriod = null
 }: CanvasProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const [draftElements, setDraftElements] = useState<Record<string, Partial<BoardElement>>>({});
+  const [viewportSize, setViewportSize] = useState({ w: window.innerWidth, h: window.innerHeight });
+
+  useEffect(() => {
+    const onResize = () => setViewportSize({ w: window.innerWidth, h: window.innerHeight });
+    window.addEventListener('resize', onResize);
+    return () => window.removeEventListener('resize', onResize);
+  }, []);
 
   const adoptElementsIntoFrame = (frameId: string, frameX: number, frameY: number, frameW: number, frameH: number) => {
     const titleBarHeight = 32;
@@ -419,6 +430,14 @@ export function Canvas({
         className="absolute origin-top-left will-change-transform"
         style={{ transform: `translate(${camera.x}px, ${camera.y}px) scale(${camera.zoom})` }}
       >
+        <TimelineOverlay
+          camera={camera}
+          viewportWidth={viewportSize.w}
+          viewportHeight={viewportSize.h}
+          activePeriod={activePeriod}
+          visible={timelineVisible}
+        />
+
         {renderElements.map(el => (
           <CanvasElement
             key={el.id}

@@ -96,6 +96,40 @@ export interface GoalPageData {
   isStarred?: boolean;
 }
 
+export interface DreamPeriod {
+  id: string;
+  startYear: number;
+  startMonth: number;
+  endYear: number;
+  endMonth: number;
+  endDay: number;
+  title: string;
+}
+
+export interface TimelineConfig {
+  visible: boolean;
+  periods: DreamPeriod[];
+  activePeriodId: string | null;
+}
+
+export const MONTH_SPACING = 400;
+export const TIMELINE_BASE_YEAR = 2026;
+export const TIMELINE_OFFSET_X = -500;
+export const TIMELINE_OFFSET_Y = 1500;
+
+export function monthIndexToCanvas(mi: number): { x: number; y: number } {
+  return { 
+    x: TIMELINE_OFFSET_X + mi * MONTH_SPACING, 
+    y: TIMELINE_OFFSET_Y - mi * MONTH_SPACING 
+  };
+}
+
+export function dateToMonthIndex(year: number, month: number, day: number = 1): number {
+  const baseMonth = (year - TIMELINE_BASE_YEAR) * 12 + month;
+  const daysInMonth = new Date(year, month + 1, 0).getDate();
+  return baseMonth + Math.min(day - 1, daysInMonth - 1) / daysInMonth;
+}
+
 export type ActionState =
   | { type: 'idle' }
   | { type: 'creating'; elementType: ElementType; shapeType?: ShapeType; color?: string }

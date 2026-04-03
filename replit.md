@@ -48,18 +48,35 @@ Frontend-only whiteboard app (Miro/FigJam inspired) built with React + Vite + wo
 - Dragging images in while a tag is selected auto-tags them
 - Data stored in `whiteboard-goal-pages` localStorage key
 
+### Timeline / Calendar
+- Diagonal timeline from bottom-left (older) to top-right (newer)
+- Gray dots mark months; zoom level changes granularity:
+  - zoom < 0.12: year markers only
+  - 0.12–1.5: month markers (default view)
+  - zoom >= 1.5: day markers
+- "Dream periods": selectable date ranges with titles (e.g., "summer in 2026")
+- Calendar icon in top-right opens timeline management panel
+- Year label in top-right corner shows current viewport year
+- Coordinate system: `TIMELINE_BASE_YEAR=2026`, `MONTH_SPACING=400px`, offset at (-500, 1500)
+- Period validation ensures end >= start; day clamped to valid range for month
+- Stored in `whiteboard-timeline` localStorage key
+
 ### localStorage Keys
 - `whiteboard-state` — board elements
 - `whiteboard-groups` — image group metadata
 - `whiteboard-goal-pages` — goal detail page data (memo, images, tags)
+- `whiteboard-timeline` — timeline config (visibility, dream periods)
 
 ### Key Architecture
-- `types.ts` — `BoardElement` union, `ImageGroup`, `GoalImage`, `GoalPageData` types
+- `types.ts` — `BoardElement` union, `ImageGroup`, `GoalImage`, `GoalPageData`, `DreamPeriod`, `TimelineConfig` types; timeline coordinate helpers
 - `use-board.ts` — board state hook with undo/redo (20 steps), safe localStorage save, group CRUD
+- `use-timeline.ts` — timeline state hook (dream periods CRUD, visibility toggle)
 - `use-goal-page.ts` — goal page state hook with memo, tags, images, filtering
 - `canvas.tsx` — pointer events, drag/move/resize, frame containment, group movement
 - `canvas-element.tsx` — renders elements with resize handles, context menu (Group/Ungroup)
 - `group-title-box.tsx` — floating title box below grouped images, navigates to goal page on click
+- `timeline-overlay.tsx` — renders diagonal timeline (line, dots, labels, period highlight) in canvas space
+- `timeline-controls.tsx` — floating panel for managing dream periods (add/edit/delete)
 - `goal.tsx` — goal detail page with memo, tag filtering, image canvas
 
 ## Key Commands
