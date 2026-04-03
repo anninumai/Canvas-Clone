@@ -38,7 +38,7 @@ export function TimelineOverlay({ camera, viewportWidth, viewportHeight, activeP
     const miMax = Math.ceil(Math.min(miMaxFromX, miMaxFromY)) + 1;
 
     const showDays = camera.zoom >= 1.5;
-    const showYearsOnly = camera.zoom < 0.12;
+    const showYearsOnly = camera.zoom < 0.25;
 
     const monthMarkers: { x: number; y: number; label: string; isYear: boolean; size: number }[] = [];
 
@@ -48,7 +48,7 @@ export function TimelineOverlay({ camera, viewportWidth, viewportHeight, activeP
       for (let y = startYear; y <= endYear; y++) {
         const mi = y * 12;
         const pos = monthIndexToCanvas(mi);
-        monthMarkers.push({ ...pos, label: String(2026 + y), isYear: true, size: 8 });
+        monthMarkers.push({ ...pos, label: String(2026 + y), isYear: true, size: 12 });
       }
     } else {
       for (let mi = miMin; mi <= miMax; mi++) {
@@ -172,7 +172,7 @@ export function TimelineOverlay({ camera, viewportWidth, viewportHeight, activeP
             />
             {(m.isYear || camera.zoom >= 0.3) && (
               <span
-                className={`whitespace-nowrap mt-1 ${m.isYear ? 'text-xs font-semibold text-gray-500' : 'text-[10px] text-gray-400'}`}
+                className={`whitespace-nowrap mt-1 ${m.isYear && m.size >= 10 ? 'text-sm font-bold text-gray-600' : m.isYear ? 'text-xs font-semibold text-gray-500' : 'text-[10px] text-gray-400'}`}
               >
                 {m.label}
               </span>
