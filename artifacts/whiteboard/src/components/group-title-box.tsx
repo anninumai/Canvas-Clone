@@ -1,4 +1,5 @@
 import { useState, useRef, useEffect } from 'react';
+import { useLocation } from 'wouter';
 import { BoardElement, ImageGroup, TITLE_BOX_COLORS } from '@/lib/types';
 
 interface GroupTitleBoxProps {
@@ -11,6 +12,7 @@ interface GroupTitleBoxProps {
 export function GroupTitleBox({ group, groupElements, isAnySelected, onUpdateGroup }: GroupTitleBoxProps) {
   const [isEditing, setIsEditing] = useState(false);
   const inputRef = useRef<HTMLTextAreaElement>(null);
+  const [, navigate] = useLocation();
 
   useEffect(() => {
     if (isEditing && inputRef.current) {
@@ -29,6 +31,12 @@ export function GroupTitleBox({ group, groupElements, isAnySelected, onUpdateGro
   const boxX = centerX - boxWidth / 2;
   const boxY = maxY + 12;
 
+  const handleClick = () => {
+    if (!isEditing && group.titleBoxText) {
+      navigate(`/goal/${group.id}`);
+    }
+  };
+
   return (
     <div
       className="absolute group/gtb"
@@ -41,9 +49,12 @@ export function GroupTitleBox({ group, groupElements, isAnySelected, onUpdateGro
       onPointerDown={e => e.stopPropagation()}
     >
       <div
-        className="rounded-lg px-4 py-2.5 shadow-sm border border-black/5 cursor-text relative"
+        className={`rounded-lg px-4 py-2.5 shadow-sm border border-black/5 relative ${
+          isEditing ? 'cursor-text' : group.titleBoxText ? 'cursor-pointer hover:shadow-md transition-shadow' : 'cursor-text'
+        }`}
         style={{ backgroundColor: group.titleBoxColor }}
         onDoubleClick={() => setIsEditing(true)}
+        onClick={handleClick}
       >
         {isEditing ? (
           <textarea
@@ -55,6 +66,7 @@ export function GroupTitleBox({ group, groupElements, isAnySelected, onUpdateGro
             style={{ minHeight: '24px' }}
             placeholder="Write your goal..."
             onPointerDown={e => e.stopPropagation()}
+            onClick={e => e.stopPropagation()}
           />
         ) : (
           <div className="text-black/80 font-semibold text-sm whitespace-pre-wrap break-words min-h-[24px]">

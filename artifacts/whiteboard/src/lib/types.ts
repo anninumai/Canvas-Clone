@@ -77,6 +77,24 @@ export interface ImageGroup {
   titleBoxColor: string;
 }
 
+export interface GoalImage {
+  id: string;
+  src: string;
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+  tags: string[];
+  caption?: string;
+}
+
+export interface GoalPageData {
+  groupId: string;
+  memo: string;
+  images: GoalImage[];
+  isStarred?: boolean;
+}
+
 export type ActionState =
   | { type: 'idle' }
   | { type: 'creating'; elementType: ElementType; shapeType?: ShapeType; color?: string }
