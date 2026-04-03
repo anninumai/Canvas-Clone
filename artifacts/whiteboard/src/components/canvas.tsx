@@ -1,9 +1,11 @@
 import { useRef, useState, useMemo } from 'react';
-import { BoardElement, Camera, ActionState, Point } from '@/lib/types';
+import { BoardElement, Camera, ActionState, Point, ImageGroup } from '@/lib/types';
 import { CanvasElement } from './canvas-element';
+import { GroupTitleBox } from './group-title-box';
 
 interface CanvasProps {
   elements: BoardElement[];
+  imageGroups: ImageGroup[];
   selectedIds: string[];
   camera: Camera;
   actionState: ActionState;
@@ -18,12 +20,16 @@ interface CanvasProps {
   onSendBackward: (id: string) => void;
   onDelete: (id: string) => void;
   onDuplicate: (id: string) => void;
+  onGroup: () => void;
+  onUngroup: (groupId: string) => void;
+  onUpdateGroup: (groupId: string, updates: Partial<ImageGroup>) => void;
 }
 
 export function Canvas({
-  elements, selectedIds, camera, actionState, 
+  elements, imageGroups, selectedIds, camera, actionState, 
   setCamera, setActionState, addElement, updateElement, setSelectedIds,
-  onBringToFront, onSendToBack, onBringForward, onSendBackward, onDelete, onDuplicate
+  onBringToFront, onSendToBack, onBringForward, onSendBackward, onDelete, onDuplicate,
+  onGroup, onUngroup, onUpdateGroup
 }: CanvasProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const [draftElements, setDraftElements] = useState<Record<string, Partial<BoardElement>>>({});
@@ -119,10 +125,27 @@ export function Canvas({
     } else {
       const movingIds = new Set(selectedIds.includes(id) ? selectedIds : [id]);
       const movingElements = elements.filter(el => movingIds.has(el.id));
+
       const childElements = movingElements.some(el => el.type === 'frame')
         ? elements.filter(el => el.parentId && movingIds.has(el.parentId))
         : [];
-      const allMoving = [...movingElements, ...childElements.filter(c => !movingIds.has(c.id))];
+
+      const groupedElements: BoardElement[] = [];
+      movingElements.forEach(el => {
+        if (el.groupId) {
+          elements.forEach(other => {
+            if (other.groupId === el.groupId && !movingIds.has(other.id)) {
+              groupedElements.push(other);
+            }
+          });
+        }
+      });
+
+      const allMoving = [
+        ...movingElements,
+        ...childElements.filter(c => !movingIds.has(c.id)),
+        ...groupedElements.filter(g => !movingIds.has(g.id) && !childElements.find(c => c.id === g.id)),
+      ];
       setActionState({
         type: 'moving',
         startPos: pos,
@@ -307,12 +330,8 @@ export function Canvas({
     }
   };
 
-  const handleFrameTitleBoxChange = (id: string, text: string) => {
-    updateElement(id, { titleBoxText: text } as any);
-  };
-
-  const handleFrameTitleBoxColorChange = (id: string, color: string) => {
-    updateElement(id, { titleBoxColor: color } as any);
+  const handleCaptionColorChange = (id: string, color: string) => {
+    updateElement(id, { captionColor: color } as any);
   };
 
   const renderElements = useMemo(() => {
@@ -326,6 +345,8 @@ export function Canvas({
     const nonFrames = resolved.filter(el => el.type !== 'frame');
     return [...frames, ...nonFrames];
   }, [elements, draftElements]);
+
+  const multipleSelected = selectedIds.length > 1;
 
   return (
     <div 
@@ -360,16 +381,32 @@ export function Canvas({
             onPointerDown={handleElementPointerDown}
             onDoubleClick={handleDoubleClick}
             onTextChange={handleTextChange}
-            onFrameTitleBoxChange={handleFrameTitleBoxChange}
-            onFrameTitleBoxColorChange={handleFrameTitleBoxColorChange}
+            onCaptionColorChange={handleCaptionColorChange}
             onBringToFront={onBringToFront}
             onSendToBack={onSendToBack}
             onBringForward={onBringForward}
             onSendBackward={onSendBackward}
             onDelete={onDelete}
             onDuplicate={onDuplicate}
+            onGroup={onGroup}
+            onUngroup={onUngroup}
+            multipleSelected={multipleSelected}
           />
         ))}
+
+        {imageGroups.map(group => {
+          const groupEls = renderElements.filter(el => el.groupId === group.id);
+          const isAnySelected = groupEls.some(el => selectedIds.includes(el.id));
+          return (
+            <GroupTitleBox
+              key={group.id}
+              group={group}
+              groupElements={groupEls}
+              isAnySelected={isAnySelected}
+              onUpdateGroup={onUpdateGroup}
+            />
+          );
+        })}
 
         {actionState.type === 'selecting' && (
           <div 

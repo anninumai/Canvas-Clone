@@ -1,7 +1,8 @@
 import React, { useState, useEffect, useCallback, useRef } from 'react';
-import { BoardElement, Camera, ActionState, Point, Size, Bounds, ElementType, ShapeType } from '../lib/types';
+import { BoardElement, Camera, ActionState, Point, Size, Bounds, ElementType, ShapeType, ImageGroup } from '../lib/types';
 
 const STORAGE_KEY = 'whiteboard-state';
+const GROUPS_STORAGE_KEY = 'whiteboard-groups';
 
 interface UseBoardProps {
   initialCamera?: Camera;
@@ -9,6 +10,7 @@ interface UseBoardProps {
 
 export function useBoard({ initialCamera = { x: 0, y: 0, zoom: 1 } }: UseBoardProps = {}) {
   const [elements, setElementsState] = useState<BoardElement[]>([]);
+  const [imageGroups, setImageGroupsState] = useState<ImageGroup[]>([]);
   const [history, setHistory] = useState<BoardElement[][]>([[]]);
   const [historyIndex, setHistoryIndex] = useState(0);
 
@@ -16,7 +18,6 @@ export function useBoard({ initialCamera = { x: 0, y: 0, zoom: 1 } }: UseBoardPr
   const [camera, setCamera] = useState<Camera>(initialCamera);
   const [actionState, setActionState] = useState<ActionState>({ type: 'idle' });
 
-  // Load initial
   useEffect(() => {
     if (typeof window !== 'undefined') {
       const saved = localStorage.getItem(STORAGE_KEY);
@@ -30,6 +31,14 @@ export function useBoard({ initialCamera = { x: 0, y: 0, zoom: 1 } }: UseBoardPr
           console.error('Failed to parse saved board state', e);
         }
       }
+      const savedGroups = localStorage.getItem(GROUPS_STORAGE_KEY);
+      if (savedGroups) {
+        try {
+          setImageGroupsState(JSON.parse(savedGroups));
+        } catch (e) {
+          console.error('Failed to parse saved groups', e);
+        }
+      }
     }
   }, []);
 
@@ -37,7 +46,6 @@ export function useBoard({ initialCamera = { x: 0, y: 0, zoom: 1 } }: UseBoardPr
     setHistory((prev) => {
       const newHistory = prev.slice(0, historyIndex + 1);
       newHistory.push(newElements);
-      // keep last 50
       if (newHistory.length > 50) newHistory.shift();
       return newHistory;
     });
@@ -52,6 +60,14 @@ export function useBoard({ initialCamera = { x: 0, y: 0, zoom: 1 } }: UseBoardPr
       return next;
     });
   }, [saveHistory]);
+
+  const setImageGroups = useCallback((updater: ImageGroup[] | ((prev: ImageGroup[]) => ImageGroup[])) => {
+    setImageGroupsState((prev) => {
+      const next = typeof updater === 'function' ? updater(prev) : updater;
+      localStorage.setItem(GROUPS_STORAGE_KEY, JSON.stringify(next));
+      return next;
+    });
+  }, []);
 
   const addElement = useCallback((element: BoardElement) => {
     setElements((prev) => [...prev, element]);
@@ -74,16 +90,53 @@ export function useBoard({ initialCamera = { x: 0, y: 0, zoom: 1 } }: UseBoardPr
   const deleteSelected = useCallback(() => {
     if (selectedIds.length === 0) return;
     const deletedSet = new Set(selectedIds);
-    setElements((prev) => {
-      const filtered = prev.filter((el) => !deletedSet.has(el.id));
-      return filtered.map(el => 
-        el.parentId && deletedSet.has(el.parentId) 
-          ? { ...el, parentId: undefined } as BoardElement 
-          : el
-      );
-    });
+
+    const remainingElements = elements.filter(el => !deletedSet.has(el.id));
+    const cleanedElements = remainingElements.map(el =>
+      el.parentId && deletedSet.has(el.parentId)
+        ? { ...el, parentId: undefined } as BoardElement
+        : el
+    );
+
+    setElements(cleanedElements);
+
+    const remainingGroupIds = new Set(
+      cleanedElements.filter(el => el.groupId).map(el => el.groupId!)
+    );
+    setImageGroups(prev => prev.filter(g => remainingGroupIds.has(g.id)));
+
     setSelectedIds([]);
-  }, [selectedIds, setElements]);
+  }, [selectedIds, elements, setElements, setImageGroups]);
+
+  const groupSelectedImages = useCallback(() => {
+    const selectedElements = elements.filter(el => selectedIds.includes(el.id));
+    if (selectedElements.length < 1) return;
+
+    const groupId = Math.random().toString(36).substring(7);
+    const newGroup: ImageGroup = {
+      id: groupId,
+      titleBoxText: '',
+      titleBoxColor: '#Fef08a',
+    };
+
+    setImageGroups(prev => [...prev, newGroup]);
+    setElements(prev => prev.map(el =>
+      selectedIds.includes(el.id) ? { ...el, groupId } as BoardElement : el
+    ));
+  }, [elements, selectedIds, setElements, setImageGroups]);
+
+  const ungroupElements = useCallback((groupId: string) => {
+    setElements(prev => prev.map(el =>
+      el.groupId === groupId ? { ...el, groupId: undefined } as BoardElement : el
+    ));
+    setImageGroups(prev => prev.filter(g => g.id !== groupId));
+  }, [setElements, setImageGroups]);
+
+  const updateImageGroup = useCallback((groupId: string, updates: Partial<ImageGroup>) => {
+    setImageGroups(prev => prev.map(g =>
+      g.id === groupId ? { ...g, ...updates } : g
+    ));
+  }, [setImageGroups]);
 
   const bringToFront = useCallback((id: string) => {
     setElements((prev) => {
@@ -141,6 +194,7 @@ export function useBoard({ initialCamera = { x: 0, y: 0, zoom: 1 } }: UseBoardPr
 
   return {
     elements,
+    imageGroups,
     selectedIds,
     camera,
     actionState,
@@ -158,6 +212,9 @@ export function useBoard({ initialCamera = { x: 0, y: 0, zoom: 1 } }: UseBoardPr
     sendToBack,
     bringForward,
     sendBackward,
+    groupSelectedImages,
+    ungroupElements,
+    updateImageGroup,
     canUndo: historyIndex > 0,
     canRedo: historyIndex < history.length - 1,
   };

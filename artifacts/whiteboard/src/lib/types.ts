@@ -30,6 +30,7 @@ export interface BaseElement {
   rotation?: number;
   isLocked?: boolean;
   parentId?: string;
+  groupId?: string;
 }
 
 export interface StickyElement extends BaseElement {
@@ -60,16 +61,21 @@ export interface ImageElement extends BaseElement {
   alt?: string;
   aspectRatio?: number;
   caption?: string;
+  captionColor?: string;
 }
 
 export interface FrameElement extends BaseElement {
   type: 'frame';
   title: string;
-  titleBoxText?: string;
-  titleBoxColor?: string;
 }
 
 export type BoardElement = StickyElement | ShapeElement | TextElement | ImageElement | FrameElement;
+
+export interface ImageGroup {
+  id: string;
+  titleBoxText: string;
+  titleBoxColor: string;
+}
 
 export type ActionState =
   | { type: 'idle' }
@@ -96,4 +102,13 @@ export const ELEMENT_COLORS = [
   '#ffffff', // White
   '#f3f4f6', // Gray
   '#1f2937', // Dark
+];
+
+export const TITLE_BOX_COLORS = [
+  '#Fef08a', // Yellow
+  '#fecdd3', // Pink
+  '#bfdbfe', // Blue
+  '#bbf7d0', // Green
+  '#fed7aa', // Orange
+  '#e9d5ff', // Purple
 ];

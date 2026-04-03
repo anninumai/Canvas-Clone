@@ -10,6 +10,7 @@ import { ImageElement, BoardElement } from '@/lib/types';
 export default function Board() {
   const {
     elements,
+    imageGroups,
     selectedIds,
     camera,
     actionState,
@@ -29,6 +30,9 @@ export default function Board() {
     sendToBack,
     bringForward,
     sendBackward,
+    groupSelectedImages,
+    ungroupElements,
+    updateImageGroup,
   } = useBoard();
 
   const handleImageUpload = useCallback((file: File) => {
@@ -111,6 +115,10 @@ export default function Board() {
       if ((e.ctrlKey || e.metaKey) && e.key === 'y') {
         redo();
       }
+      if ((e.ctrlKey || e.metaKey) && e.key === 'g') {
+        e.preventDefault();
+        groupSelectedImages();
+      }
       if (e.key === 'v') setActionState({ type: 'idle' });
       if (e.key === 's') setActionState({ type: 'creating', elementType: 'sticky', color: '#Fef08a' });
       if (e.key === 't') setActionState({ type: 'creating', elementType: 'text', color: '#000000' });
@@ -118,7 +126,7 @@ export default function Board() {
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [deleteSelected, undo, redo, setActionState]);
+  }, [deleteSelected, undo, redo, setActionState, groupSelectedImages]);
 
   useEffect(() => {
     const handlePaste = (e: ClipboardEvent) => {
@@ -167,6 +175,7 @@ export default function Board() {
     <div className="w-full h-[100dvh] overflow-hidden bg-background relative select-none flex font-sans">
       <Canvas 
         elements={elements}
+        imageGroups={imageGroups}
         selectedIds={selectedIds}
         camera={camera}
         actionState={actionState}
@@ -181,6 +190,9 @@ export default function Board() {
         onSendBackward={sendBackward}
         onDelete={handleDeleteElement}
         onDuplicate={handleDuplicate}
+        onGroup={groupSelectedImages}
+        onUngroup={ungroupElements}
+        onUpdateGroup={updateImageGroup}
       />
 
       <div className="absolute inset-0 pointer-events-none z-10 flex flex-col justify-between p-4">

@@ -18,20 +18,30 @@ pnpm workspace monorepo using TypeScript. Each package manages its own dependenc
 
 ## Whiteboard App (artifacts/whiteboard)
 
-Frontend-only whiteboard app (Miro/FigJam inspired) built with React + Vite. All state persists via localStorage (`whiteboard-state` key).
+Frontend-only whiteboard app (Miro/FigJam inspired) built with React + Vite. All state persists via localStorage (`whiteboard-state` key for elements, `whiteboard-groups` key for image groups).
 
 ### Element Types
 - **Sticky notes** — colored sticky notes with editable text
 - **Text** — free text labels
 - **Shapes** — rectangle, ellipse, diamond, line
-- **Images** — inserted via toolbar, drag & drop, or clipboard paste; supports captions (double-click to add)
+- **Images** — inserted via toolbar, drag & drop, or clipboard paste; supports captions with customizable colors (double-click to add caption, hover to change caption color)
 - **Frames** — container boxes with editable titles; elements placed inside become children and move with the frame
 
+### Image Grouping
+- Select multiple elements → right-click → "Group" to create an image group
+- Groups display a colored title box below the grouped images (editable, color-changeable)
+- Group data stored as `ImageGroup` objects in separate localStorage key (`whiteboard-groups`)
+- Elements reference their group via `groupId` field on `BaseElement`
+- Grouped elements move together when any member is dragged
+- Right-click → "Ungroup" to dissolve a group
+- Keyboard shortcut: Ctrl/Cmd+G to group selected elements
+
 ### Key Architecture
-- `types.ts` — `BoardElement` union type (`StickyElement | ShapeElement | TextElement | ImageElement | FrameElement`); `BaseElement` has optional `parentId` for frame containment
-- `use-board.ts` — state management hook with undo/redo history (50 steps), localStorage persistence, layer ordering
-- `canvas.tsx` — handles pointer events, drag/move/resize, parent-child frame relationships (auto-assigns `parentId` on drop)
-- `canvas-element.tsx` — renders each element type including resize handles & context menu
+- `types.ts` — `BoardElement` union type (`StickyElement | ShapeElement | TextElement | ImageElement | FrameElement`); `BaseElement` has optional `parentId` for frame containment and `groupId` for image grouping; `ImageGroup` interface for group metadata; `TITLE_BOX_COLORS` array for title box color options
+- `use-board.ts` — state management hook with undo/redo history (50 steps), localStorage persistence, layer ordering, image group CRUD (groupSelectedImages, ungroupElements, updateImageGroup)
+- `canvas.tsx` — handles pointer events, drag/move/resize, parent-child frame relationships, group-aware movement (grouped elements move together), renders GroupTitleBox components
+- `canvas-element.tsx` — renders each element type including resize handles, context menu with Group/Ungroup options, caption color dots for images
+- `group-title-box.tsx` — renders the floating colored title box below grouped images, with editable text and color picker
 - Layer order = array index in `elements` (higher = on top); frames always render behind non-frames
 - Frame children move with their parent frame; children are unparented when dragged outside
 
