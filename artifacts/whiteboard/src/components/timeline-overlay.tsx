@@ -115,7 +115,7 @@ export function TimelineOverlay({ camera, viewportWidth, viewportHeight, activeP
             left: lineStart.x,
             top: lineStart.y,
             width: lineLength,
-            height: 1,
+            height: Math.max(1, 1 / camera.zoom),
             background: '#e5e7eb',
             transformOrigin: '0 0',
             transform: `rotate(${lineAngle}rad)`,
@@ -133,7 +133,7 @@ export function TimelineOverlay({ camera, viewportWidth, viewportHeight, activeP
                 left: periodLine.startX,
                 top: periodLine.startY,
                 width: pLen,
-                height: 2,
+                height: Math.max(2, 2 / camera.zoom),
                 background: '#9ca3af',
                 transformOrigin: '0 0',
                 transform: `rotate(${lineAngle}rad)`,
@@ -145,14 +145,15 @@ export function TimelineOverlay({ camera, viewportWidth, viewportHeight, activeP
         {dayMarkers.map((d, i) => (
           <div
             key={`day-${i}`}
-            className="absolute"
+            className="absolute flex flex-col items-center"
             style={{
               left: d.x,
               top: d.y,
-              transform: 'translate(-50%, -50%)',
+              transform: `translate(-50%, -50%) scale(${1 / camera.zoom})`,
             }}
           >
-            <div className="w-1.5 h-1.5 rounded-full bg-gray-200" />
+            <div className="w-2 h-2 rounded-full bg-gray-200" />
+            <span className="whitespace-nowrap mt-0.5 text-[9px] text-gray-400">{d.label}</span>
           </div>
         ))}
 
@@ -163,27 +164,30 @@ export function TimelineOverlay({ camera, viewportWidth, viewportHeight, activeP
             style={{
               left: m.x,
               top: m.y,
-              transform: 'translate(-50%, -50%)',
+              transform: `translate(-50%, -50%) scale(${1 / camera.zoom})`,
             }}
           >
             <div
               className={`rounded-full ${m.isYear ? 'bg-gray-400' : 'bg-gray-300'}`}
-              style={{ width: m.size * 2, height: m.size * 2 }}
+              style={{ width: m.isYear ? 10 : 8, height: m.isYear ? 10 : 8 }}
             />
-            {(m.isYear || camera.zoom >= 0.3) && (
-              <span
-                className={`whitespace-nowrap mt-1 ${m.isYear && m.size >= 10 ? 'text-sm font-bold text-gray-600' : m.isYear ? 'text-xs font-semibold text-gray-500' : 'text-[10px] text-gray-400'}`}
-              >
-                {m.label}
-              </span>
-            )}
+            <span
+              className={`whitespace-nowrap mt-1 ${m.isYear ? 'text-sm font-bold text-gray-600' : 'text-xs text-gray-400'}`}
+            >
+              {m.label}
+            </span>
           </div>
         ))}
 
         {periodTitle && (
           <div
             className="absolute whitespace-nowrap text-sm font-medium text-gray-500"
-            style={{ left: periodTitle.x, top: periodTitle.y }}
+            style={{
+              left: periodTitle.x,
+              top: periodTitle.y,
+              transform: `scale(${1 / camera.zoom})`,
+              transformOrigin: 'left center',
+            }}
           >
             {periodTitle.text}
           </div>
