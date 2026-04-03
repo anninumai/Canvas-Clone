@@ -10,11 +10,11 @@ interface ZoomControlsProps {
 
 export function ZoomControls({ camera, setCamera }: ZoomControlsProps) {
   const handleZoomIn = () => {
-    setCamera(prev => ({ ...prev, zoom: Math.min(prev.zoom * 1.2, 5) }));
+    setCamera(prev => ({ ...prev, zoom: Math.min(prev.zoom * 1.5, 5) }));
   };
 
   const handleZoomOut = () => {
-    setCamera(prev => ({ ...prev, zoom: Math.max(prev.zoom / 1.2, 0.1) }));
+    setCamera(prev => ({ ...prev, zoom: Math.max(prev.zoom / 1.5, 0.02) }));
   };
 
   const handleFit = () => {

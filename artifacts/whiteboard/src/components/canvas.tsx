@@ -80,9 +80,9 @@ export function Canvas({
   const handleWheel = (e: React.WheelEvent) => {
     e.preventDefault();
     if (e.ctrlKey || e.metaKey) {
-      const zoomSensitivity = 0.001;
+      const zoomSensitivity = 0.005;
       const delta = -e.deltaY * zoomSensitivity;
-      const newZoom = Math.min(Math.max(camera.zoom * (1 + delta), 0.1), 5);
+      const newZoom = Math.min(Math.max(camera.zoom * (1 + delta), 0.02), 5);
       
       const pointer = screenToCanvas(e.clientX, e.clientY);
       const newX = e.clientX - pointer.x * newZoom;
