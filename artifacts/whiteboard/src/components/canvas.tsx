@@ -1,8 +1,9 @@
 import { useRef, useState, useMemo, useEffect } from 'react';
-import { BoardElement, Camera, ActionState, Point, ImageGroup, DreamPeriod } from '@/lib/types';
+import { BoardElement, Camera, ActionState, Point, ImageGroup, DreamPeriod, TimelineTag } from '@/lib/types';
 import { CanvasElement } from './canvas-element';
 import { GroupTitleBox } from './group-title-box';
 import { TimelineOverlay } from './timeline-overlay';
+import { TimelineTagNode } from './timeline-tag-node';
 
 interface CanvasProps {
   elements: BoardElement[];
@@ -26,6 +27,10 @@ interface CanvasProps {
   onUpdateGroup: (groupId: string, updates: Partial<ImageGroup>) => void;
   timelineVisible?: boolean;
   activePeriod?: DreamPeriod | null;
+  timelineTags?: TimelineTag[];
+  onUpdateTimelineTag?: (id: string, updates: Partial<TimelineTag>) => void;
+  onDeleteTimelineTag?: (id: string) => void;
+  onDropTag?: (tagName: string, groupId: string | null, canvasX: number, canvasY: number) => void;
 }
 
 export function Canvas({
@@ -33,7 +38,8 @@ export function Canvas({
   setCamera, setActionState, addElement, updateElement, setSelectedIds,
   onBringToFront, onSendToBack, onBringForward, onSendBackward, onDelete, onDuplicate,
   onGroup, onUngroup, onUpdateGroup,
-  timelineVisible = false, activePeriod = null
+  timelineVisible = false, activePeriod = null,
+  timelineTags = [], onUpdateTimelineTag, onDeleteTimelineTag, onDropTag
 }: CanvasProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const [draftElements, setDraftElements] = useState<Record<string, Partial<BoardElement>>>({});
@@ -415,6 +421,18 @@ export function Canvas({
       onPointerMove={handlePointerMove}
       onPointerUp={handlePointerUp}
       onPointerLeave={handlePointerUp}
+      onDragOver={e => e.preventDefault()}
+      onDrop={e => {
+        e.preventDefault();
+        const data = e.dataTransfer.getData('application/timeline-tag');
+        if (data && onDropTag) {
+          try {
+            const { tagName, groupId } = JSON.parse(data);
+            const pos = screenToCanvas(e.clientX, e.clientY);
+            onDropTag(tagName, groupId, pos.x, pos.y);
+          } catch {}
+        }
+      }}
       style={{ cursor: actionState.type === 'panning' ? 'grab' : actionState.type === 'creating' ? 'crosshair' : 'default' }}
     >
       <div 
@@ -473,6 +491,18 @@ export function Canvas({
             />
           );
         })}
+
+        {timelineTags.map(tag => (
+          <TimelineTagNode
+            key={tag.id}
+            tag={tag}
+            groups={imageGroups}
+            camera={camera}
+            onUpdateTag={onUpdateTimelineTag || (() => {})}
+            onDeleteTag={onDeleteTimelineTag || (() => {})}
+            screenToCanvas={screenToCanvas}
+          />
+        ))}
 
         {actionState.type === 'selecting' && (
           <div 

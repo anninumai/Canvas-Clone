@@ -130,6 +130,14 @@ export function dateToMonthIndex(year: number, month: number, day: number = 1): 
   return baseMonth + Math.min(day - 1, daysInMonth - 1) / daysInMonth;
 }
 
+export interface TimelineTag {
+  id: string;
+  tag: string;
+  x: number;
+  y: number;
+  groupId: string | null;
+}
+
 export type ActionState =
   | { type: 'idle' }
   | { type: 'creating'; elementType: ElementType; shapeType?: ShapeType; color?: string }

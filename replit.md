@@ -61,11 +61,25 @@ Frontend-only whiteboard app (Miro/FigJam inspired) built with React + Vite + wo
 - Period validation ensures end >= start; day clamped to valid range for month
 - Stored in `whiteboard-timeline` localStorage key
 
+### Timeline Tags
+- Tags from goal page memos (#tag syntax) appear as suggestions in the tag bar
+- Tag suggestion bar (top-left, next to "Infinite Board") shows # add button + tag pills
+- Tags can be placed on the canvas by dragging from suggestion bar or via # keyboard shortcut
+- Placed tags render as cyan pills on the canvas with drag-to-reposition
+- Click a placed tag to see goal association dropdown or delete it
+- Tags persist independently in `whiteboard-timeline-tags` localStorage key
+- `TimelineTag`: `{id, tag, x, y, groupId: string|null}`
+- `GoalTagInfo`: `{tag, groupId, groupTitle}` — derived from goal page memos
+- `use-timeline-tags.ts` — hook for tag CRUD and goal data extraction
+- `tag-suggestion-bar.tsx` — HUD component showing unplaced/viewport tags
+- `timeline-tag-node.tsx` — canvas component for placed tags with drag + goal picker
+
 ### localStorage Keys
 - `whiteboard-state` — board elements
 - `whiteboard-groups` — image group metadata
 - `whiteboard-goal-pages` — goal detail page data (memo, images, tags)
 - `whiteboard-timeline` — timeline config (visibility, dream periods)
+- `whiteboard-timeline-tags` — placed timeline tags
 
 ### Key Architecture
 - `types.ts` — `BoardElement` union, `ImageGroup`, `GoalImage`, `GoalPageData`, `DreamPeriod`, `TimelineConfig` types; timeline coordinate helpers

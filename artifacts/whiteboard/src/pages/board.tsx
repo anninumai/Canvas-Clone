@@ -1,13 +1,15 @@
-import { useEffect, useCallback, useMemo } from 'react';
+import { useEffect, useCallback, useMemo, useState, useRef } from 'react';
 import { useBoard } from '@/hooks/use-board';
 import { useTimeline } from '@/hooks/use-timeline';
+import { useTimelineTags } from '@/hooks/use-timeline-tags';
 import { Toolbar } from '@/components/toolbar';
 import { ZoomControls } from '@/components/zoom-controls';
 import { Canvas } from '@/components/canvas';
 import { ColorPicker } from '@/components/color-picker';
 import { Minimap } from '@/components/minimap';
 import { TimelineControls } from '@/components/timeline-controls';
-import { ImageElement, BoardElement, DreamPeriod, MONTH_SPACING, TIMELINE_OFFSET_X, dateToMonthIndex, monthIndexToCanvas } from '@/lib/types';
+import { TagSuggestionBar } from '@/components/tag-suggestion-bar';
+import { ImageElement, BoardElement, DreamPeriod, TimelineTag, MONTH_SPACING, TIMELINE_OFFSET_X, dateToMonthIndex, monthIndexToCanvas } from '@/lib/types';
 
 export default function Board() {
   const {
@@ -46,6 +48,67 @@ export default function Board() {
     deletePeriod,
     setActivePeriod,
   } = useTimeline();
+
+  const {
+    timelineTags,
+    goalTags,
+    groups: allGroups,
+    addTag: addTimelineTag,
+    updateTag: updateTimelineTag,
+    deleteTag: deleteTimelineTag,
+    refreshGoalData,
+  } = useTimelineTags();
+
+  const [showTagInput, setShowTagInput] = useState(false);
+  const [tagInputValue, setTagInputValue] = useState('');
+  const tagInputRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    refreshGoalData();
+  }, [refreshGoalData]);
+
+  useEffect(() => {
+    if (showTagInput && tagInputRef.current) {
+      tagInputRef.current.focus();
+    }
+  }, [showTagInput]);
+
+  const handleDropTag = useCallback((tagName: string, groupId: string | null, canvasX: number, canvasY: number) => {
+    const existing = timelineTags.find(t => t.tag === tagName);
+    if (existing) {
+      updateTimelineTag(existing.id, { x: canvasX, y: canvasY, groupId: groupId ?? existing.groupId });
+    } else {
+      addTimelineTag({
+        id: Math.random().toString(36).substring(7),
+        tag: tagName,
+        x: canvasX,
+        y: canvasY,
+        groupId,
+      });
+    }
+  }, [timelineTags, updateTimelineTag, addTimelineTag]);
+
+  const handleTagDragStart = useCallback((e: React.DragEvent, tagName: string, groupId: string | null) => {
+    e.dataTransfer.setData('application/timeline-tag', JSON.stringify({ tagName, groupId }));
+    e.dataTransfer.effectAllowed = 'move';
+  }, []);
+
+  const handleCreateTagFromInput = useCallback(() => {
+    const val = tagInputValue.replace(/^#/, '').trim();
+    if (!val) { setShowTagInput(false); return; }
+    const cx = (window.innerWidth / 2 - camera.x) / camera.zoom;
+    const cy = (window.innerHeight / 2 - camera.y) / camera.zoom;
+    const offset = timelineTags.length * 60;
+    addTimelineTag({
+      id: Math.random().toString(36).substring(7),
+      tag: val,
+      x: cx + offset,
+      y: cy - offset + 40,
+      groupId: null,
+    });
+    setTagInputValue('');
+    setShowTagInput(false);
+  }, [tagInputValue, camera, addTimelineTag, timelineTags.length]);
 
   const handleNavigateToPeriod = useCallback((period: DreamPeriod) => {
     const startMi = dateToMonthIndex(period.startYear, period.startMonth);
@@ -155,6 +218,11 @@ export default function Board() {
       if (e.key === 's') setActionState({ type: 'creating', elementType: 'sticky', color: '#Fef08a' });
       if (e.key === 't') setActionState({ type: 'creating', elementType: 'text', color: '#000000' });
       if (e.key === 'f') setActionState({ type: 'creating', elementType: 'frame', color: '#f3f4f6' });
+      if (e.key === '#') {
+        e.preventDefault();
+        setShowTagInput(true);
+        setTagInputValue('#');
+      }
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
@@ -227,16 +295,32 @@ export default function Board() {
         onUpdateGroup={updateImageGroup}
         timelineVisible={timelineConfig.visible}
         activePeriod={activePeriod}
+        timelineTags={timelineTags}
+        onUpdateTimelineTag={updateTimelineTag}
+        onDeleteTimelineTag={deleteTimelineTag}
+        onDropTag={handleDropTag}
       />
 
       <div className="absolute inset-0 pointer-events-none z-10 flex flex-col justify-between p-4">
         <div className="flex justify-between items-start pointer-events-none">
           <div className="flex flex-col gap-4 items-start">
-            <div className="bg-card/95 backdrop-blur-md rounded-xl shadow-sm border border-border/50 p-2 flex items-center gap-2 pointer-events-auto">
-              <div className="w-3 h-3 rounded-full bg-primary/20 flex items-center justify-center">
-                <div className="w-1.5 h-1.5 rounded-full bg-primary" />
+            <div className="flex items-center gap-3">
+              <div className="bg-card/95 backdrop-blur-md rounded-xl shadow-sm border border-border/50 p-2 flex items-center gap-2 pointer-events-auto">
+                <div className="w-3 h-3 rounded-full bg-primary/20 flex items-center justify-center">
+                  <div className="w-1.5 h-1.5 rounded-full bg-primary" />
+                </div>
+                <span className="font-semibold text-sm px-2">Infinite Board</span>
               </div>
-              <span className="font-semibold text-sm px-2">Infinite Board</span>
+
+              {timelineConfig.visible && (
+                <TagSuggestionBar
+                  timelineTags={timelineTags}
+                  goalTags={goalTags}
+                  camera={camera}
+                  onTagDragStart={handleTagDragStart}
+                  onCreateTagInput={() => { setShowTagInput(true); setTagInputValue('#'); }}
+                />
+              )}
             </div>
             
             <ColorPicker 
@@ -284,6 +368,34 @@ export default function Board() {
           />
         </div>
       </div>
+      {showTagInput && (
+        <div className="absolute inset-0 z-50 flex items-center justify-center" onClick={() => setShowTagInput(false)}>
+          <div
+            className="bg-white rounded-2xl shadow-2xl border border-gray-200 px-4 py-3 flex items-center gap-2"
+            onClick={e => e.stopPropagation()}
+          >
+            <span className="text-gray-400 text-lg">#</span>
+            <input
+              ref={tagInputRef}
+              type="text"
+              value={tagInputValue.replace(/^#/, '')}
+              onChange={e => setTagInputValue('#' + e.target.value)}
+              onKeyDown={e => {
+                if (e.key === 'Enter') handleCreateTagFromInput();
+                if (e.key === 'Escape') setShowTagInput(false);
+              }}
+              className="outline-none text-lg font-medium min-w-[200px]"
+              placeholder="tag name..."
+            />
+            <button
+              className="px-3 py-1 bg-cyan-500 text-white text-sm rounded-lg hover:bg-cyan-600 transition-colors"
+              onClick={handleCreateTagFromInput}
+            >
+              Add
+            </button>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
