@@ -291,7 +291,7 @@ export function CanvasElement({
     { label: 'divider', icon: null, action: () => {} },
   ];
 
-  if (multipleSelected && onGroup) {
+  if (onGroup && (multipleSelected || !element.groupId)) {
     menuItems.push({
       label: 'Group',
       icon: Group,
@@ -307,7 +307,7 @@ export function CanvasElement({
     });
   }
 
-  if (multipleSelected || element.groupId) {
+  if ((onGroup && (multipleSelected || !element.groupId)) || element.groupId) {
     menuItems.push({ label: 'divider2', icon: null, action: () => {} });
   }
 
