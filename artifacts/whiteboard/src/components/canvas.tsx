@@ -12,11 +12,18 @@ interface CanvasProps {
   addElement: (el: BoardElement) => void;
   updateElement: (id: string, updates: Partial<BoardElement>) => void;
   setSelectedIds: React.Dispatch<React.SetStateAction<string[]>>;
+  onBringToFront: (id: string) => void;
+  onSendToBack: (id: string) => void;
+  onBringForward: (id: string) => void;
+  onSendBackward: (id: string) => void;
+  onDelete: (id: string) => void;
+  onDuplicate: (id: string) => void;
 }
 
 export function Canvas({
   elements, selectedIds, camera, actionState, 
-  setCamera, setActionState, addElement, updateElement, setSelectedIds
+  setCamera, setActionState, addElement, updateElement, setSelectedIds,
+  onBringToFront, onSendToBack, onBringForward, onSendBackward, onDelete, onDuplicate
 }: CanvasProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const [draftElements, setDraftElements] = useState<Record<string, Partial<BoardElement>>>({});
@@ -272,6 +279,12 @@ export function Canvas({
             onPointerDown={handleElementPointerDown}
             onDoubleClick={handleDoubleClick}
             onTextChange={handleTextChange}
+            onBringToFront={onBringToFront}
+            onSendToBack={onSendToBack}
+            onBringForward={onBringForward}
+            onSendBackward={onSendBackward}
+            onDelete={onDelete}
+            onDuplicate={onDuplicate}
           />
         ))}
 

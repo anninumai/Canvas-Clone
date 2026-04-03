@@ -77,6 +77,42 @@ export function useBoard({ initialCamera = { x: 0, y: 0, zoom: 1 } }: UseBoardPr
     setSelectedIds([]);
   }, [selectedIds, setElements]);
 
+  const bringToFront = useCallback((id: string) => {
+    setElements((prev) => {
+      const el = prev.find(e => e.id === id);
+      if (!el) return prev;
+      return [...prev.filter(e => e.id !== id), el];
+    });
+  }, [setElements]);
+
+  const sendToBack = useCallback((id: string) => {
+    setElements((prev) => {
+      const el = prev.find(e => e.id === id);
+      if (!el) return prev;
+      return [el, ...prev.filter(e => e.id !== id)];
+    });
+  }, [setElements]);
+
+  const bringForward = useCallback((id: string) => {
+    setElements((prev) => {
+      const idx = prev.findIndex(e => e.id === id);
+      if (idx === -1 || idx === prev.length - 1) return prev;
+      const next = [...prev];
+      [next[idx], next[idx + 1]] = [next[idx + 1], next[idx]];
+      return next;
+    });
+  }, [setElements]);
+
+  const sendBackward = useCallback((id: string) => {
+    setElements((prev) => {
+      const idx = prev.findIndex(e => e.id === id);
+      if (idx <= 0) return prev;
+      const next = [...prev];
+      [next[idx - 1], next[idx]] = [next[idx], next[idx - 1]];
+      return next;
+    });
+  }, [setElements]);
+
   const undo = useCallback(() => {
     if (historyIndex > 0) {
       const prevIndex = historyIndex - 1;
@@ -110,6 +146,10 @@ export function useBoard({ initialCamera = { x: 0, y: 0, zoom: 1 } }: UseBoardPr
     deleteSelected,
     undo,
     redo,
+    bringToFront,
+    sendToBack,
+    bringForward,
+    sendBackward,
     canUndo: historyIndex > 0,
     canRedo: historyIndex < history.length - 1,
   };

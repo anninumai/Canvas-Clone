@@ -5,7 +5,7 @@ import { ZoomControls } from '@/components/zoom-controls';
 import { Canvas } from '@/components/canvas';
 import { ColorPicker } from '@/components/color-picker';
 import { Minimap } from '@/components/minimap';
-import { ImageElement } from '@/lib/types';
+import { ImageElement, BoardElement } from '@/lib/types';
 
 export default function Board() {
   const {
@@ -19,11 +19,16 @@ export default function Board() {
     updateElement,
     updateElements,
     setSelectedIds,
+    setElements,
     undo,
     redo,
     canUndo,
     canRedo,
-    deleteSelected
+    deleteSelected,
+    bringToFront,
+    sendToBack,
+    bringForward,
+    sendBackward,
   } = useBoard();
 
   const handleImageUpload = useCallback((file: File) => {
@@ -67,6 +72,23 @@ export default function Board() {
     };
     reader.readAsDataURL(file);
   }, [addElement, camera]);
+
+  const handleDeleteElement = useCallback((id: string) => {
+    setElements((prev: BoardElement[]) => prev.filter(el => el.id !== id));
+    setSelectedIds((prev: string[]) => prev.filter(sid => sid !== id));
+  }, [setElements, setSelectedIds]);
+
+  const handleDuplicate = useCallback((id: string) => {
+    const el = elements.find(e => e.id === id);
+    if (!el) return;
+    const newEl = {
+      ...el,
+      id: Math.random().toString(36).substring(7),
+      x: el.x + 20,
+      y: el.y + 20,
+    };
+    addElement(newEl);
+  }, [elements, addElement]);
 
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
@@ -145,6 +167,12 @@ export default function Board() {
         addElement={addElement}
         updateElement={updateElement}
         setSelectedIds={setSelectedIds}
+        onBringToFront={bringToFront}
+        onSendToBack={sendToBack}
+        onBringForward={bringForward}
+        onSendBackward={sendBackward}
+        onDelete={handleDeleteElement}
+        onDuplicate={handleDuplicate}
       />
 
       <div className="absolute inset-0 pointer-events-none z-10 flex flex-col justify-between p-4">

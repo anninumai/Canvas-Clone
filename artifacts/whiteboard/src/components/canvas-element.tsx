@@ -1,5 +1,8 @@
 import { useState, useRef, useEffect } from 'react';
 import { BoardElement, Camera } from '@/lib/types';
+import {
+  ArrowUpToLine, ArrowDownToLine, ArrowUp, ArrowDown, Trash2, Copy
+} from 'lucide-react';
 
 interface CanvasElementProps {
   element: BoardElement;
@@ -8,13 +11,28 @@ interface CanvasElementProps {
   onPointerDown: (e: React.PointerEvent, id: string) => void;
   onDoubleClick: (id: string) => void;
   onTextChange: (id: string, newText: string) => void;
+  onBringToFront: (id: string) => void;
+  onSendToBack: (id: string) => void;
+  onBringForward: (id: string) => void;
+  onSendBackward: (id: string) => void;
+  onDelete: (id: string) => void;
+  onDuplicate: (id: string) => void;
+}
+
+interface ContextMenuState {
+  visible: boolean;
+  x: number;
+  y: number;
 }
 
 export function CanvasElement({ 
-  element, isSelected, camera, onPointerDown, onDoubleClick, onTextChange 
+  element, isSelected, camera, onPointerDown, onDoubleClick, onTextChange,
+  onBringToFront, onSendToBack, onBringForward, onSendBackward, onDelete, onDuplicate
 }: CanvasElementProps) {
   const [isEditing, setIsEditing] = useState(false);
+  const [contextMenu, setContextMenu] = useState<ContextMenuState>({ visible: false, x: 0, y: 0 });
   const inputRef = useRef<HTMLTextAreaElement>(null);
+  const menuRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     if (isEditing && inputRef.current) {
@@ -22,6 +40,29 @@ export function CanvasElement({
       inputRef.current.setSelectionRange(inputRef.current.value.length, inputRef.current.value.length);
     }
   }, [isEditing]);
+
+  useEffect(() => {
+    if (!contextMenu.visible) return;
+    const handleClick = (e: MouseEvent) => {
+      if (menuRef.current && !menuRef.current.contains(e.target as Node)) {
+        setContextMenu({ visible: false, x: 0, y: 0 });
+      }
+    };
+    window.addEventListener('pointerdown', handleClick);
+    return () => window.removeEventListener('pointerdown', handleClick);
+  }, [contextMenu.visible]);
+
+  const handleContextMenu = (e: React.MouseEvent) => {
+    e.preventDefault();
+    e.stopPropagation();
+    setContextMenu({
+      visible: true,
+      x: e.clientX,
+      y: e.clientY,
+    });
+  };
+
+  const closeMenu = () => setContextMenu({ visible: false, x: 0, y: 0 });
 
   const handleDoubleClick = (e: React.MouseEvent) => {
     e.stopPropagation();
@@ -144,36 +185,80 @@ export function CanvasElement({
     { key: 'mr', className: 'top-1/2 -right-1.5 -translate-y-1/2 cursor-ew-resize' },
   ];
 
-  return (
-    <div
-      className={`absolute select-none group will-change-transform ${isSelected ? 'z-10' : 'z-0'}`}
-      style={{
-        left: element.x,
-        top: element.y,
-        width: element.width,
-        height: element.height,
-      }}
-      onPointerDown={(e) => onPointerDown(e, element.id)}
-      onDoubleClick={handleDoubleClick}
-      data-testid={`element-${element.type}-${element.id}`}
-    >
-      {renderContent()}
+  const menuItems = [
+    { label: 'Bring to Front', icon: ArrowUpToLine, action: () => { onBringToFront(element.id); closeMenu(); } },
+    { label: 'Bring Forward', icon: ArrowUp, action: () => { onBringForward(element.id); closeMenu(); } },
+    { label: 'Send Backward', icon: ArrowDown, action: () => { onSendBackward(element.id); closeMenu(); } },
+    { label: 'Send to Back', icon: ArrowDownToLine, action: () => { onSendToBack(element.id); closeMenu(); } },
+    { label: 'divider', icon: null, action: () => {} },
+    { label: 'Duplicate', icon: Copy, action: () => { onDuplicate(element.id); closeMenu(); } },
+    { label: 'Delete', icon: Trash2, action: () => { onDelete(element.id); closeMenu(); }, destructive: true },
+  ];
 
-      {isSelected && (
-        <div className="absolute -inset-1 border-2 border-primary rounded pointer-events-none" />
+  return (
+    <>
+      <div
+        className={`absolute select-none group will-change-transform`}
+        style={{
+          left: element.x,
+          top: element.y,
+          width: element.width,
+          height: element.height,
+          zIndex: isSelected ? 999 : undefined,
+        }}
+        onPointerDown={(e) => onPointerDown(e, element.id)}
+        onDoubleClick={handleDoubleClick}
+        onContextMenu={handleContextMenu}
+        data-testid={`element-${element.type}-${element.id}`}
+      >
+        {renderContent()}
+
+        {isSelected && (
+          <div className="absolute -inset-1 border-2 border-primary rounded pointer-events-none" />
+        )}
+        
+        {isSelected && (
+          <>
+            {resizeHandles.map(h => (
+              <div
+                key={h.key}
+                className={`absolute w-3 h-3 bg-white border-2 border-primary rounded-full ${h.className}`}
+                data-handle={h.key}
+              />
+            ))}
+          </>
+        )}
+      </div>
+
+      {contextMenu.visible && (
+        <div
+          ref={menuRef}
+          className="fixed z-[9999] bg-card/98 backdrop-blur-lg rounded-xl shadow-xl shadow-black/10 border border-border/60 py-1.5 min-w-[180px]"
+          style={{ left: contextMenu.x, top: contextMenu.y }}
+          onPointerDown={e => e.stopPropagation()}
+          data-testid="context-menu"
+        >
+          {menuItems.map((item, i) => {
+            if (item.label === 'divider') {
+              return <div key={i} className="h-px bg-border/50 my-1.5 mx-2" />;
+            }
+            const Icon = item.icon!;
+            return (
+              <button
+                key={item.label}
+                className={`w-full flex items-center gap-3 px-3 py-1.5 text-sm transition-colors hover:bg-muted/60 ${
+                  (item as any).destructive ? 'text-destructive hover:bg-destructive/10' : 'text-foreground'
+                }`}
+                onClick={item.action}
+                data-testid={`context-menu-${item.label.toLowerCase().replace(/\s+/g, '-')}`}
+              >
+                <Icon className="h-4 w-4 shrink-0" />
+                <span>{item.label}</span>
+              </button>
+            );
+          })}
+        </div>
       )}
-      
-      {isSelected && (
-        <>
-          {resizeHandles.map(h => (
-            <div
-              key={h.key}
-              className={`absolute w-3 h-3 bg-white border-2 border-primary rounded-full ${h.className}`}
-              data-handle={h.key}
-            />
-          ))}
-        </>
-      )}
-    </div>
+    </>
   );
 }
